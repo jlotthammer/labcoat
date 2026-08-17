@@ -1,0 +1,236 @@
+---
+name: labcoat
+description: Use when changing code, algorithms, kernels, configuration, data, numerical methods, execution, or environment to test a hypothesis, compare alternatives, reproduce a result, diagnose behavior, or make evidence-driven performance, correctness, scientific, ML, or systems improvements.
+---
+
+# Labcoat
+
+## Principle
+
+Treat experimental development as hypothesis testing.
+
+`notes/` is the durable experimental record. The source tree contains the current best implementation. Git preserves old code; Labcoat notes preserve what was believed, tested, observed, and why the direction changed.
+
+This applies equally to ML, algorithms, numerical methods, kernels, compilers, systems, APIs, scientific software, and performance engineering.
+
+**REQUIRED REFERENCE:** Before creating or completing an experiment note, read `references/note-schema.md`.
+
+For expensive, stochastic, distributed, performance-sensitive, numerical, or hardware-sensitive work, also read `references/footguns.md`.
+
+When two or more agents/workers may perform experiments concurrently, **REQUIRED REFERENCE:** read `references/orchestration.md` before dispatching or starting work.
+
+## Recover context first
+
+Before changing anything:
+
+1. Read the repository's project instructions (`CLAUDE.md`, `AGENTS.md`, or equivalent).
+2. Search `notes/` for related directions, hypotheses, failures, files, symbols, metrics, datasets, hardware, and benchmarks.
+3. Establish repository state and pre-existing changes.
+4. Establish the baseline needed for a valid comparison.
+5. Identify the existing experiment lineage. Do not repeat work because prior evidence is inconvenient to reconstruct.
+
+Never attribute pre-existing changes to the current experiment.
+
+## Classify the experiment
+
+Every meaningful experiment is one of:
+
+- **EXPLORATORY** — search, diagnosis, hypothesis generation, cheap plausibility tests.
+- **CONFIRMATORY** — prespecified validation of a claim that will drive a durable conclusion or decision.
+- **REPRODUCTION** — reconstruction and evaluation of a prior paper, repository, benchmark, experiment, or claimed result.
+
+Exploratory results may motivate a claim but cannot silently become confirmatory evidence.
+
+Before a confirmatory run, freeze the hypothesis, primary metric, comparison, evaluation inputs, intervention, controls, replication, and decision rule.
+
+For reproduction, define the target claim and acceptance criteria before implementation. Software executing successfully is not itself reproduction.
+
+## Define the experiment before running
+
+Record:
+
+- experiment class
+- broader research/engineering `direction`
+- hypothesis or explicit question
+- expected observation
+- intervention
+- controls/invariants
+- decision rule
+- explicit parent experiment(s), when prior evidence motivated this work
+
+Prefer the smallest experiment that discriminates among competing explanations.
+
+If multiple variables form one inseparable intervention, say so. Do not later attribute the result to one component.
+
+## Create the experiment record
+
+For every new experiment, start from `templates/experiment-note.md`. Populate its frontmatter and pre-experiment sections before meaningful execution begins. Do not invent a parallel note format.
+
+Use `references/note-schema.md` for field semantics, allowed values, lineage relations, code snapshots, artifact references, and completion requirements.
+
+## Experiment identity
+
+Every experiment gets a unique immutable ID before meaningful work begins.
+
+For new work, prefer collision-resistant IDs:
+
+```text
+YYYY-MM-DD-<8 lowercase hex characters>
+```
+
+Generate one with:
+
+```bash
+python path/to/labcoat/scripts/new-experiment-id.py
+```
+
+Existing sequential IDs remain valid. In concurrent work, do not allocate IDs by scanning for "the next number" unless a single coordinator reserves all IDs before dispatch.
+
+Each experiment owns exactly one artifact namespace:
+
+```text
+notes/artifacts/<experiment-id>/
+```
+
+Do not share artifact directories between experiments.
+
+## Experiment boundary
+
+Create one note when a hypothesis/question is tested and the attempt produces evidence, including informative failure.
+
+Continue the same note for mechanical fixes needed to execute that test.
+
+Start a new note when the hypothesis, intervention, comparison, protocol, decision rule, or scientific/engineering question changes.
+
+OOMs, numerical instability, dependency failures, compiler failures, incorrect outputs, unexpected scaling, performance regressions, violated assumptions, and irreproducibility count as evidence when they constrain the search space.
+
+## Lifecycle
+
+Every experiment has a lifecycle state:
+
+- `ACTIVE` — work or evidence collection is still in progress.
+- `COMPLETE` — evidence has been interpreted and the repository decision is recorded.
+- `ABANDONED` — the experiment was intentionally stopped before normal completion; record why and preserve whatever evidence was learned.
+
+Do not mark an experiment `COMPLETE` until the applicable evidence gates and record gate pass.
+
+## Lineage is explicit
+
+Every experiment has a stable ID and a stable `direction`.
+
+When prior experiments motivate the current experiment, list them under `parents` using the controlled relations in `references/note-schema.md` and state why each parent matters.
+
+Multiple parents are allowed.
+
+Edges belong to the child note. Do not edit an old note merely to add a later child. Labcoat or other tooling can reconstruct children by reverse-indexing parent links.
+
+Semantic clustering may be inferred later, but inferred similarity is never a substitute for explicit causal/reasoning lineage.
+
+## Record code and evidence as navigable references
+
+Determine touched files from repository state, not memory.
+
+Keep distinct:
+
+- pre-existing changes
+- experiment changes
+- generated artifacts
+
+For files that materially define the intervention, correctness oracle, benchmark, configuration, or analysis, record a structured `code_ref` with repository-relative path, role, and symbol when useful.
+
+For important logs, profiles, plots, checkpoints, generated data, traces, patches, and reports, record structured artifact references under the experiment's artifact namespace.
+
+Record the exact executed source tree with `code_snapshot`:
+
+- `commit` is the commit on which the run was based.
+- `patch` is a path to a preserved patch applied on top of that commit, or `null` if the run used the commit exactly.
+
+`commit + patch` must be sufficient to reconstruct the code that produced the evidence.
+
+## Evidence strength
+
+The conclusion must not be stronger than the experiment.
+
+Separate:
+
+1. **run status** — did the intended experiment execute?
+2. **observation** — what was measured?
+3. **interpretation** — what explanation is consistent with it?
+4. **outcome** — what does the evidence say about the hypothesis?
+
+Outcome is exactly one of:
+
+- `SUPPORTED`
+- `REJECTED`
+- `INCONCLUSIVE`
+- `BLOCKED`
+
+Repository decision is exactly one of:
+
+- `KEEP`
+- `REVERT`
+- `PARTIAL`
+
+A successful command can reject a hypothesis. A failed command can support a prediction about failure behavior.
+
+## Keep / revert discipline
+
+Every non-active experiment ends with an explicit repository decision.
+
+- **KEEP** — the experiment's retained implementation is justified within that experiment's branch/workstream.
+- **REVERT** — remove the experimental implementation; preserve knowledge in Git + notes.
+- **PARTIAL** — retain only the explicitly justified subset and consolidate it.
+
+In concurrent work, a worker's `KEEP` does **not** authorize an immediate merge to the canonical branch. Competing results are reconciled by the coordinator or a later integration experiment.
+
+Never keep competing implementations, obsolete flags, duplicate configs, or commented-out branches "for reference."
+
+Source comments explain the implementation that exists now, not the chronology that produced it.
+
+## Shared derived files
+
+Experiment workers write their own note and their own artifact namespace only.
+
+`notes/README.md`, dashboards, summaries, and indexes are **derived views**, not experiment-owned state. Workers must not update them.
+
+If a human-readable index is desired, regenerate it after note changes with:
+
+```bash
+python path/to/labcoat/scripts/rebuild-index.py /path/to/repository
+```
+
+Labcoat may also derive the same index dynamically from the notes.
+
+## Tooling and visualization compatibility
+
+When implementing, modifying, or validating software that consumes Labcoat notes, builds lineage/index/search views, or otherwise projects experiment history, read `references/visualization-contract.md`.
+
+Labcoat notes remain canonical. Visualizations, indexes, caches, embeddings, and other derived projections must not become authoritative experiment state.
+
+## Evidence gates
+
+Do not claim completion until all applicable gates pass:
+
+1. **Execution** — verify the intended checkout, code path, configuration, inputs, compiled code, workers, and cache state actually ran.
+2. **Integrity** — verify outputs are complete, valid, non-stale, non-overwritten, and associated with the intended run.
+3. **Evidence** — verify baseline/comparison, metric definitions, controls, uncertainty, correctness checks, and artifacts support the stated conclusion.
+4. **Reproduction** — when applicable, evaluate the predefined target claim and record departures from the source method.
+5. **Record** — complete lifecycle state, lineage, code snapshot, code refs, artifacts, outcome, and repository decision.
+
+Completion is evidence-based, not confidence-based.
+
+## After every meaningful experiment
+
+Before branching to the next question:
+
+1. Verify what actually ran.
+2. Capture results and artifacts before they can be overwritten.
+3. Determine touched files from repository state.
+4. Complete the structured note owned by this experiment.
+5. Classify the outcome.
+6. Decide `KEEP`, `REVERT`, or `PARTIAL`.
+7. Consolidate or revert the experiment's source tree/worktree.
+8. Choose the next hypothesis from the evidence.
+
+Do not update shared indexes from an experiment worker.
+Do not accumulate an undocumented queue of completed experiments.

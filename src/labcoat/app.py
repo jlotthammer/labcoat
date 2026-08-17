@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager
+from pathlib import Path
+from urllib.parse import quote
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from .live import LabcoatEvent, LiveLabcoat
+
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+def create_app(
+    repository_root: Path | str,
+    *,
+    poll_interval: float = 0.35,
+    reload_debounce: float = 0.12,
+) -> FastAPI:
+    live = LiveLabcoat(
+        repository_root,
+        poll_interval=poll_interval,
+        reload_debounce=reload_debounce,
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        await live.start()
+        try:
+            yield
+        finally:
+            await live.stop()
+
+    app = FastAPI(title="Labcoat", version="0.8.0", lifespan=lifespan)
+    app.state.live = live
+
+    def store():
+        return live.store
+
+    @app.get("/api/health")
+    def health():
+        current = store()
+        return {
+            "ok": True,
+            "repository_root": str(current.repository_root),
+            "experiments": len(current.experiments),
+            "warnings": [],
+            "warnings_deferred": True,
+            "revision": live.revision,
+            "reload_error": live.reload_error,
+            "live_reload": True,
+        }
+
+    @app.get("/api/events")
+    async def events(request: Request):
+        queue = live.subscribe()
+
+        async def stream():
+            try:
+                yield LabcoatEvent(
+                    "labcoat-ready",
+                    {
+                        "revision": live.revision,
+                        "experiments": len(store().experiments),
+                        "reload_error": live.reload_error,
+                    },
+                ).sse()
+                while True:
+                    if await request.is_disconnected():
+                        return
+                    try:
+                        event = await asyncio.wait_for(queue.get(), timeout=15.0)
+                    except TimeoutError:
+                        yield ": keepalive\n\n"
+                        continue
+                    yield event.sse()
+            finally:
+                live.unsubscribe(queue)
+
+        return StreamingResponse(
+            stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    @app.get("/api/graph")
+    def graph():
+        return store().graph().model_dump(mode="json")
+
+    @app.get("/api/experiments")
+    def experiments():
+        return [
+            note.model_dump(mode="json", by_alias=True)
+            for note in store().experiments
+        ]
+
+    @app.get("/api/experiments/{experiment_id}")
+    def experiment(experiment_id: str):
+        current = store()
+        note = current.by_id.get(experiment_id)
+        if note is None:
+            raise HTTPException(status_code=404, detail="Experiment not found")
+        payload = note.model_dump(mode="json", by_alias=True)
+        payload["children"] = current.children[experiment_id]
+        payload["depth"] = current.depth[experiment_id]
+        return payload
+
+    @app.get("/api/files")
+    def files():
+        return {
+            path: [item.model_dump(mode="json") for item in items]
+            for path, items in store().files.items()
+        }
+
+    @app.get("/api/directions")
+    def directions():
+        return store().directions
+
+    @app.get("/api/export")
+    def export():
+        # Initial UI bootstrap intentionally skips filesystem existence warnings.
+        # Missing code/artifact references are advisory and can be expensive on
+        # networked repositories; structural note/lineage validation already ran.
+        return store().export(include_warnings=False).model_dump(mode="json", by_alias=True)
+
+    @app.get("/api/warnings")
+    def warnings():
+        return {"warnings": store().warnings}
+
+    @app.get("/api/source-link")
+    def source_link(path: str, editor: str = "vscode"):
+        current = store()
+        candidate = (current.repository_root / path).resolve()
+        try:
+            candidate.relative_to(current.repository_root)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Path escapes repository") from exc
+        if editor not in {"vscode", "cursor"}:
+            raise HTTPException(status_code=400, detail="Unsupported editor")
+        scheme = "vscode" if editor == "vscode" else "cursor"
+        return {"url": f"{scheme}://file/{quote(str(candidate))}"}
+
+    @app.get("/api/file")
+    def repository_file(path: str):
+        current = store()
+        candidate = (current.repository_root / path).resolve()
+        try:
+            candidate.relative_to(current.repository_root)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Path escapes repository") from exc
+        if not candidate.is_file():
+            raise HTTPException(status_code=404, detail="File not found")
+        return FileResponse(candidate)
+
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/")
+    def index():
+        return FileResponse(STATIC_DIR / "index.html")
+
+    return app

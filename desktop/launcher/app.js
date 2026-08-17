@@ -1,0 +1,125 @@
+(() => {
+  const invoke = window.__TAURI__.core.invoke;
+  const openButton = document.getElementById("open-repository");
+  const recentList = document.getElementById("recent-list");
+  const recentCount = document.getElementById("recent-count");
+  const empty = document.getElementById("no-recents");
+  const status = document.getElementById("status");
+  const errorBox = document.getElementById("error");
+
+  let busy = false;
+
+  function setBusy(value, message = "") {
+    busy = value;
+    openButton.disabled = value;
+    document.querySelectorAll(".recent-row").forEach((button) => {
+      button.disabled = value || button.dataset.available !== "true";
+    });
+    status.textContent = message;
+  }
+
+  function showError(message) {
+    errorBox.textContent = message || "Could not open this Labcoat repository.";
+    errorBox.hidden = false;
+  }
+
+  function clearError() {
+    errorBox.textContent = "";
+    errorBox.hidden = true;
+  }
+
+  async function openPath(path, name) {
+    if (busy) return;
+    clearError();
+    setBusy(true, `Opening ${name || path}…`);
+    try {
+      await invoke("open_repository", { path });
+      // Rust navigates this WebView after the replacement backend is ready.
+    } catch (error) {
+      showError(String(error));
+      setBusy(false, "");
+    }
+  }
+
+  async function chooseAndOpen() {
+    if (busy) return;
+    clearError();
+    setBusy(true, "Choose a repository folder…");
+    try {
+      const path = await invoke("choose_repository");
+      if (!path) {
+        setBusy(false, "");
+        return;
+      }
+      await openPathAfterPicker(path);
+    } catch (error) {
+      showError(String(error));
+      setBusy(false, "");
+    }
+  }
+
+  async function openPathAfterPicker(path) {
+    status.textContent = "Validating Labcoat notes and opening repository…";
+    try {
+      await invoke("open_repository", { path });
+    } catch (error) {
+      showError(String(error));
+      setBusy(false, "");
+    }
+  }
+
+  function renderRecents(repositories) {
+    recentList.replaceChildren();
+    recentCount.textContent = repositories.length ? String(repositories.length) : "";
+    empty.hidden = repositories.length !== 0;
+    recentList.hidden = repositories.length === 0;
+
+    repositories.forEach((repository) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "recent-row";
+      button.dataset.available = String(repository.available);
+      button.disabled = !repository.available || busy;
+
+      const copy = document.createElement("span");
+      copy.className = "repo-copy";
+      const name = document.createElement("span");
+      name.className = "repo-name";
+      name.textContent = repository.name;
+      const path = document.createElement("span");
+      path.className = "repo-path";
+      path.textContent = repository.path;
+      copy.append(name, path);
+
+      const action = document.createElement("span");
+      action.className = `repo-action${repository.available ? "" : " unavailable"}`;
+      action.textContent = repository.available ? "Open →" : "Unavailable";
+
+      button.append(copy, action);
+      if (repository.available) {
+        button.addEventListener("click", () => openPath(repository.path, repository.name));
+      }
+      recentList.append(button);
+    });
+  }
+
+  async function initialize() {
+    clearError();
+    try {
+      const state = await invoke("desktop_state");
+      renderRecents(state.recent_repositories || []);
+      if (state.last_error) showError(state.last_error);
+      if (!state.backend_ready) {
+        status.textContent = "Preparing Labcoat…";
+        invoke("prepare_backend")
+          .then(() => { if (!busy) status.textContent = ""; })
+          .catch((error) => { if (!busy) showError(String(error)); });
+      }
+    } catch (error) {
+      showError(`Could not initialize Labcoat: ${error}`);
+    }
+  }
+
+  openButton.addEventListener("click", chooseAndOpen);
+  initialize();
+})();

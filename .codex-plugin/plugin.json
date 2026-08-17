@@ -1,0 +1,31 @@
+{
+  "name": "labcoat",
+  "version": "0.8.0",
+  "description": "Local-first experimental provenance workspace: turns structured experiment notes into a live reasoning graph of hypotheses, evidence, code changes, and lineage.",
+  "author": {
+    "name": "Jeff Lotthammer"
+  },
+  "repository": "https://github.com/jlotthammer/labcoat",
+  "keywords": [
+    "provenance",
+    "experiment-tracking",
+    "reproducibility",
+    "science",
+    "ml"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Labcoat",
+    "shortDescription": "Experimental provenance for empirical work",
+    "longDescription": "Treat experimental development as hypothesis testing: record hypothesis, lineage, intervention, evidence, affected code, outcome, and repository decision for every meaningful experiment, and view the resulting reasoning graph.",
+    "developerName": "Jeff Lotthammer",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Instructions"
+    ],
+    "defaultPrompt": [
+      "Use Labcoat to run this experiment.",
+      "Search notes/ for prior work on this hypothesis."
+    ]
+  }
+}

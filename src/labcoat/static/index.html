@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Labcoat</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <img class="brand-mark" src="/static/labcoat-mark.svg" alt="">
+        <div>
+          <div class="eyebrow">EXPERIMENTAL PROVENANCE</div>
+          <h1>Labcoat</h1>
+          <p id="repoLabel" class="muted">Loading experiment history…</p>
+        </div>
+      </div>
+      <div class="topbar-right"><div id="liveStatus" class="live-status" role="status" aria-live="polite"><span class="live-dot"></span><span class="live-label">Connecting…</span></div><div class="top-stats" id="topStats"></div></div>
+    </header>
+
+    <section class="toolbar" aria-label="Labcoat controls">
+      <div class="segmented" role="group" aria-label="View">
+        <button class="view-button active" data-view="lineage">Lineage</button>
+        <button class="view-button" data-view="timeline">Timeline</button>
+        <button class="view-button" data-view="directions">Directions</button>
+        <button class="view-button" data-view="files">Files</button>
+      </div>
+      <label class="search-wrap">
+        <span>Search</span>
+        <input id="searchInput" type="search" placeholder="hypothesis, file, tag, result…">
+      </label>
+      <label>
+        <span>Outcome</span>
+        <select id="statusFilter"><option value="">All</option></select>
+      </label>
+      <label>
+        <span>Class</span>
+        <select id="classFilter"><option value="">All</option></select>
+      </label>
+      <label>
+        <span>Direction</span>
+        <select id="directionFilter"><option value="">All</option></select>
+      </label>
+    </section>
+
+    <main class="workspace">
+      <section class="canvas-panel">
+        <div class="panel-heading">
+          <div>
+            <h2 id="viewTitle">Reasoning lineage</h2>
+            <p id="viewSubtitle" class="muted">Explicit Labcoat parent links. Semantic similarity is not shown as causality.</p>
+          </div>
+          <div class="panel-actions">
+            <div id="lineageControls" class="zoom-controls" aria-label="Lineage zoom controls">
+              <button id="zoomOut" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+              <button id="zoomReset" type="button" title="Reset zoom"><span id="zoomValue">100%</span></button>
+              <button id="zoomIn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+              <button id="zoomFit" type="button" title="Fit the full graph in the canvas">Fit</button>
+              <button id="panToggle" type="button" class="pan-toggle" title="Toggle drag-to-pan mode" aria-pressed="false">Pan</button>
+              <label class="hover-color-control" title="Choose the lineage hover outline color">
+                <span>Hover</span>
+                <input id="hoverColor" type="color" value="#e0a83a" aria-label="Lineage hover outline color">
+              </label>
+              <span class="zoom-hint">Pan mode: drag to move · ⌘/Ctrl + drag always pans · pinch or ⌘/Ctrl + wheel zooms · normal scroll moves page</span>
+            </div>
+            <div id="timelineControls" class="timeline-controls" aria-label="Timeline order" hidden>
+              <span>Order</span>
+              <div class="timeline-order-toggle" role="group" aria-label="Timeline chronology">
+                <button id="timelineOldest" type="button" class="active" aria-pressed="true">Oldest first</button>
+                <button id="timelineNewest" type="button" aria-pressed="false">Newest first</button>
+              </div>
+            </div>
+            <div id="legend" class="legend"></div>
+          </div>
+        </div>
+        <div id="visualization" class="visualization" aria-live="polite"></div>
+      </section>
+
+      <aside class="inspector" id="inspector" aria-live="polite">
+        <div class="inspector-placeholder">
+          <div class="placeholder-mark">↗</div>
+          <h2>Inspect an experiment</h2>
+          <p>Select a node, timeline entry, direction, or file history item. Labcoat will keep the selected experiment visible and show where it came from, what it established, and what happened next.</p>
+        </div>
+      </aside>
+    </main>
+  </div>
+  <div id="tooltip" class="tooltip" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

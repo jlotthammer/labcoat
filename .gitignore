@@ -1,0 +1,18 @@
+# Python
+.venv/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# PyInstaller / packaging
+build/
+dist/
+
+# Tauri generated state
+desktop/src-tauri/target/
+desktop/src-tauri/binaries/
+desktop/src-tauri/icons/
+
+# macOS
+.DS_Store

@@ -1,0 +1,220 @@
+# Labcoat
+
+Labcoat is a local-first experimental provenance workspace. It turns structured Labcoat experiment notes into a live reasoning graph: what was believed, what was tested, what evidence appeared, which code changed, what was kept or rejected, and why the next experiment existed.
+
+Labcoat has two first-class ways to run:
+
+- **Desktop app** — the recommended local experience. Open a repository with a native folder picker; the packaged app bundles its Python backend and requires no Python, uv, Rust, Node, or terminal on the user's machine.
+- **Serve mode** — the same interface through the `labcoat` CLI for browsers, SSH forwarding, remote workstations, containers, and headless/HPC systems.
+
+Both modes use the same parser, validation, live watcher, HTTP/SSE service, and browser UI. `notes/` and Git remain canonical; the application is a disposable projection of that history.
+
+## What Labcoat shows
+
+- **Lineage** — explicit typed `parents` relationships between experiments.
+- **Timeline** — chronological history, toggleable oldest/newest first.
+- **Directions** — human-authored lines of inquiry.
+- **Files** — experiment history inverted by `code_refs`.
+- **Evidence inspector** — Overview / Lineage / Code & replay views with rendered Markdown.
+- **Map-like lineage navigation** — `−`, `+`, Fit, explicit **Pan** mode, `⌘/Ctrl + drag` pan shortcut, pointer-anchored pinch or `⌘/Ctrl + wheel` zoom, hover previews, and click-to-select navigation.
+- **Live ingestion** — edits and new notes appear without a restart; malformed in-progress writes never replace the last valid graph.
+
+## Included Labcoat skill
+
+The canonical agent skill ships with the repository at:
+
+```text
+skills/labcoat/
+```
+
+To use labcoat with your coding agent, copy it directly into the skill location used by your coding agent.
+
+Repository-local installation:
+
+```bash
+# Codex / agentskills-compatible runtimes
+mkdir -p .agents/skills
+cp -R skills/labcoat .agents/skills/labcoat
+
+# Claude Code
+mkdir -p .claude/skills
+cp -R skills/labcoat .claude/skills/labcoat
+```
+
+User-level installation:
+
+```bash
+mkdir -p ~/.agents/skills
+cp -R skills/labcoat ~/.agents/skills/labcoat
+
+mkdir -p ~/.claude/skills
+cp -R skills/labcoat ~/.claude/skills/labcoat
+```
+
+The snippets under `skills/labcoat/integrations/` can be copied into a repository's `AGENTS.md` or `CLAUDE.md` when that project should explicitly require Labcoat for empirical work.
+
+## Desktop app
+
+1. Open **Labcoat**.
+2. Click **Open Labcoat Repository** or press `⌘O` on macOS.
+3. Choose a project folder containing `notes/`.
+4. Labcoat validates the repository and opens the live provenance interface.
+5. Recent repositories are remembered locally.
+
+## macOS ad-hoc builds
+
+The product is **Labcoat.app**.
+
+Users who download the build may need **System Settings → Privacy & Security → Open Anyway** the first time they launch it.
+
+### Build on macOS
+
+Developer/build-machine requirements:
+
+- Rust + Cargo
+- `uv`
+- Tauri CLI 2.11.4
+- Xcode command-line tools
+
+Install the Tauri CLI once:
+
+```bash
+cargo install tauri-cli --version 2.11.4 --locked
+```
+
+Then build:
+
+```bash
+./scripts/build-desktop.sh
+```
+
+The script:
+
+1. resolves Python dependencies with `uv`;
+2. runs the full Python/contract test suite;
+3. synchronizes the canonical labcoat brand asset;
+4. freezes the persistent backend host with PyInstaller;
+5. stages the target-specific Tauri sidecar;
+6. generates application icons;
+7. runs Rust tests/checks;
+8. builds the app/installer;
+9. on macOS, launches the **actual backend executable inside the finished `.app`** against the synthetic repository and checks its health before the build is considered successful.
+
+
+### Desktop development
+
+```bash
+./scripts/run-desktop-dev.sh
+```
+
+Development mode runs the backend through `uv run --no-sync python -m labcoat.desktop_backend` instead of freezing a new PyInstaller binary after every edit. Production always uses the bundled sidecar.
+
+### Test the backend directly
+
+
+```bash
+uv run python -m labcoat.desktop_backend \
+  "$HOME/Documents/project" --host 127.0.0.1 --port 0
+```
+
+## CLI / remote / headless use
+
+Install for development:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+Validate a repository:
+
+```bash
+labcoat validate examples/synthetic-repo
+```
+
+Run the local web interface:
+
+```bash
+labcoat serve examples/synthetic-repo
+```
+
+Open `http://127.0.0.1:8765`.
+
+For a remote/HPC repository:
+
+```bash
+# remote host
+labcoat serve /scratch/project --port 8765
+
+# laptop
+ssh -L 8765:127.0.0.1:8765 cluster.example.org
+```
+
+Then open `http://127.0.0.1:8765` locally.
+
+Tune live polling when needed:
+
+```bash
+labcoat serve /path/to/repo --poll-interval 0.5 --reload-debounce 0.2
+```
+
+## Live demo
+
+```bash
+labcoat serve examples/synthetic-repo
+```
+
+With Labcoat open, edit:
+
+```text
+examples/synthetic-repo/notes/2026-08-03/013-cross-architecture-portability.md
+```
+
+Change the active experiment to a valid completed result or add a new valid child note. The lineage graph and selected inspector update without restarting the server or refreshing the page.
+
+## Export normalized data
+
+```bash
+labcoat export /path/to/repository -o labcoat.json
+```
+
+## Development
+
+```bash
+pip install -e '.[dev]'
+pytest -q
+node --check src/labcoat/static/app.js
+node --check desktop/launcher/app.js
+```
+
+With `uv`:
+
+```bash
+uv sync --extra dev
+uv run --no-sync pytest -q
+```
+
+## Architecture
+
+```text
+                         Labcoat notes + Git
+                                 │
+                                 ▼
+                          Labcoat Python core
+                  parser / validation / graph / watcher
+                                 │
+                         FastAPI + HTTP/SSE
+                          ┌──────┴──────┐
+                          │             │
+                          ▼             ▼
+                    Desktop app       labcoat serve
+                    Tauri shell       remote/headless
+                    persistent        CLI process
+                    bundled host
+                          │             │
+                          └──────┬──────┘
+                                 ▼
+                        same Labcoat interface
+```
+

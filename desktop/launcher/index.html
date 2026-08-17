@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Labcoat</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="launcher-shell">
+    <section class="hero" aria-labelledby="launcher-title">
+      <div class="mark" aria-hidden="true"><img src="labcoat-mark.svg" alt=""></div>
+      <div>
+        <p class="eyebrow">Experimental provenance</p>
+        <h1 id="launcher-title">Labcoat</h1>
+        <p class="lede">See how hypotheses, evidence, and code changes led to the implementation you have now.</p>
+      </div>
+    </section>
+
+    <section class="open-panel" aria-label="Open a repository">
+      <button id="open-repository" class="primary" type="button">
+        <span>Open Labcoat Repository</span>
+        <kbd>⌘O</kbd>
+      </button>
+      <p class="hint">Choose a project folder containing a <code>notes/</code> directory.</p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div id="error" class="error" role="alert" hidden></div>
+    </section>
+
+    <section class="recents" aria-labelledby="recent-title">
+      <div class="section-heading">
+        <h2 id="recent-title">Recent repositories</h2>
+        <span id="recent-count" class="count"></span>
+      </div>
+      <div id="recent-list" class="recent-list"></div>
+      <p id="no-recents" class="empty" hidden>No recent repositories yet.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
