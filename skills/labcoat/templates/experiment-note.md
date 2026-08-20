@@ -1,5 +1,5 @@
 ---
-schema_version: 2
+schema_version: 1
 id: YYYY-MM-DD-8hexid
 date: YYYY-MM-DD
 state: ACTIVE
