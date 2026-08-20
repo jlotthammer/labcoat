@@ -159,6 +159,62 @@ Tune live polling when needed:
 labcoat serve /path/to/repo --poll-interval 0.5 --reload-debounce 0.2
 ```
 
+## Human-in-the-loop annotations
+
+Leave guidance on an experiment from the app (Overview → Guidance) or by hand,
+and the agent cannot finish a turn having ignored it.
+
+```text
+notes/annotations/<experiment-id>.jsonl          human-owned, append-only
+notes/annotations/<experiment-id>.replies.jsonl  agent-owned, append-only
+```
+
+Resolution is derived — an annotation is open until a reply cites its id — so
+there is no status field to get out of sync, and `declined` resolves an
+annotation without pretending it was applied.
+
+Inspect outstanding guidance without the app running:
+
+```bash
+labcoat annotations .                 # human-readable
+labcoat annotations . --format json   # machine-readable
+labcoat annotations . --open          # exit 1 when anything is unanswered
+```
+
+### Agent hooks
+
+Delivery has to be enforced by the harness rather than left to the agent's
+judgement, otherwise guidance that arrives mid-run is simply missed. Add to
+`~/.claude/settings.json`, pointing `command` at
+`scripts/labcoat-annotations-hook.py`:
+
+| Event | Mode | Why |
+| --- | --- | --- |
+| `SessionStart` | `inject` | guidance left since the last session |
+| `UserPromptSubmit` | `inject` | catches an annotation written mid-run |
+| `Stop` | `gate` | blocks completion while anything is unanswered |
+
+```json
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command",
+                    "command": "python3 /path/to/labcoat/scripts/labcoat-annotations-hook.py --mode inject" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command",
+                    "command": "python3 /path/to/labcoat/scripts/labcoat-annotations-hook.py --mode gate" }] }
+    ]
+  }
+}
+```
+
+Set `LABCOAT_BIN` to the CLI you want the hook to use. This matters more than it
+looks: an activated virtualenv containing an older Labcoat shadows a newer
+user-level install, and an older CLI cannot answer the query at all. The hook
+reports that case loudly rather than silently reporting "no annotations" — a
+check that fails quietly is worse than one that fails.
+
 ## Live demo
 
 ```bash

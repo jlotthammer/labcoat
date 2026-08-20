@@ -21,5 +21,10 @@ The source tree contains only the current best implementation. Do not preserve
 failed approaches as duplicate implementations, abandoned flags, commented-out
 code, or historical inline comments. Preserve that history in `notes/` and Git.
 
+Human annotations under `notes/annotations/` take precedence over your current
+plan. Reply to every one before finishing (`applied`, `declined`, or
+`acknowledged`), and fold material guidance into the experiment note, citing the
+annotation id.
+
 Do not claim experimental work complete until Labcoat's applicable evidence
 gates pass.

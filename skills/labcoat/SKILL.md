@@ -198,6 +198,39 @@ Define a metric in plain terms on first use — its scale, its direction, and wh
 a good and a bad value look like — so the decision rule is readable without
 subfield knowledge.
 
+## Human guidance
+
+A human may annotate an experiment while it is running. Annotations arrive as
+append-only records at:
+
+```text
+notes/annotations/<experiment-id>.jsonl          human-owned, never write to it
+notes/annotations/<experiment-id>.replies.jsonl  yours, append only
+```
+
+Human guidance takes precedence over your current plan. It is not a suggestion
+to weigh against your own reasoning; it redirects the work.
+
+Answer every annotation by appending a reply with an `action`:
+
+- `applied` — the guidance changed what you did.
+- `declined` — you did not follow it, with the reason in the reply body.
+  Declining is legitimate; ignoring is not.
+- `acknowledged` — read and understood, no action required.
+
+An unanswered annotation blocks completion. So does an unreadable one: a line
+that cannot be parsed may be the most important instruction you were given, so
+report it to the human instead of skipping it.
+
+**Fold material guidance into the note.** When an annotation changes the
+hypothesis, protocol, or interpretation, write that into the note you own and
+cite the annotation id. The annotation file is a transport, not the record. If
+the reasoning behind a change lives only in an annotation, the note — which is
+canonical — is incomplete.
+
+Annotations are not a conversation. One annotation states one piece of guidance
+and receives one settled reply.
+
 ## Keep / revert discipline
 
 Every non-active experiment ends with an explicit repository decision.
@@ -241,6 +274,7 @@ Do not claim completion until all applicable gates pass:
 3. **Evidence** — verify baseline/comparison, metric definitions, controls, uncertainty, correctness checks, and artifacts support the stated conclusion.
 4. **Reproduction** — when applicable, evaluate the predefined target claim and record departures from the source method.
 5. **Record** — complete lifecycle state, lineage, code snapshot, code refs, artifacts, outcome, and repository decision.
+6. **Human guidance** — every annotation on this experiment has a recorded reply. See below.
 
 Completion is evidence-based, not confidence-based.
 

@@ -8,12 +8,20 @@ from urllib.parse import quote
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
+# Aliased: `from __future__ import annotations` already binds the bare name.
+from . import annotations as annotations_module
 from .live import LabcoatEvent, LiveLabcoat
 from .models import is_uri
 
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+class AnnotationInput(BaseModel):
+    body: str = Field(min_length=1)
+    scope: str = ""
 
 
 def create_app(
@@ -181,6 +189,37 @@ def create_app(
         if not candidate.is_file():
             raise HTTPException(status_code=404, detail="File not found")
         return FileResponse(candidate)
+
+    def _known_experiment(experiment_id: str):
+        """Annotations attach to real experiments only.
+
+        This also keeps the write surface closed: an id that is not a loaded note
+        can never become a file name.
+        """
+        note = store().by_id.get(experiment_id)
+        if note is None:
+            raise HTTPException(status_code=404, detail="Experiment not found")
+        return note
+
+    @app.get("/api/annotations/{experiment_id}")
+    def annotations_for(experiment_id: str):
+        _known_experiment(experiment_id)
+        root = store().repository_root
+        return annotations_module.read_experiment(root, experiment_id).as_payload()
+
+    @app.post("/api/annotations/{experiment_id}")
+    def add_annotation(experiment_id: str, payload: AnnotationInput):
+        _known_experiment(experiment_id)
+        root = store().repository_root
+        try:
+            annotations_module.append_annotation(
+                root, experiment_id, payload.body, payload.scope
+            )
+        except annotations_module.AnnotationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        # Read back rather than echoing the input: the file is the source of
+        # truth, and the caller needs the derived open/resolved split anyway.
+        return annotations_module.read_experiment(root, experiment_id).as_payload()
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import uvicorn
 
+from . import annotations as annotations_module
 from .app import create_app
 from .store import LabcoatStore, LabcoatValidationError
 
@@ -20,6 +21,19 @@ def _parser() -> argparse.ArgumentParser:
     export = sub.add_parser("export", help="Export normalized Labcoat JSON")
     export.add_argument("repository", nargs="?", default=".")
     export.add_argument("-o", "--output", default="labcoat.json")
+
+    notes = sub.add_parser(
+        "annotations",
+        help="Report human annotations on experiments (does not parse notes)",
+    )
+    notes.add_argument("repository", nargs="?", default=".")
+    notes.add_argument("--experiment", help="Limit to one experiment id")
+    notes.add_argument(
+        "--open",
+        action="store_true",
+        help="Exit 1 when unanswered or unreadable annotations exist",
+    )
+    notes.add_argument("--format", choices=("text", "json"), default="text")
 
     serve = sub.add_parser("serve", help="Run the local Labcoat web interface")
     serve.add_argument("repository", nargs="?", default=".")
@@ -51,6 +65,33 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(output)
             return 0
+
+        if args.command == "annotations":
+            # Reads one directory only. Never loads the note store: this runs on
+            # every agent turn through a hook, and parsing every note in the
+            # repository to look at annotations would put that on the hot path.
+            if args.experiment:
+                entries = (
+                    annotations_module.read_experiment(args.repository, args.experiment),
+                )
+            else:
+                entries = annotations_module.read_all(args.repository)
+            blocking = tuple(e for e in entries if e.blocks_completion)
+            if args.format == "json":
+                print(
+                    json.dumps(
+                        {
+                            "blocking": bool(blocking),
+                            "experiments": [e.as_payload() for e in entries],
+                        },
+                        indent=2,
+                    )
+                )
+            else:
+                rendered = annotations_module.render_text(entries)
+                if rendered:
+                    print(rendered)
+            return 1 if (args.open and blocking) else 0
 
         if args.command == "serve":
             uvicorn.run(
