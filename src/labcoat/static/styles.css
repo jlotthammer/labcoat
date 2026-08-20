@@ -114,6 +114,19 @@ p { line-height: 1.5; }
 .markdown-body pre { overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); }
 .markdown-body pre code { padding: 0; background: transparent; }
 .markdown-body blockquote { margin: 8px 0; padding: 2px 10px; border-left: 3px solid var(--accent); color: var(--muted); }
+.annotation-list { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.annotation { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); font-size: 12px; }
+.annotation.is-open { border-left: 3px solid var(--active); }
+.annotation.is-malformed { border-left: 3px solid var(--rejected); }
+.annotation-body { color: var(--text); line-height: 1.5; }
+.annotation-replies { margin: 6px 0 0; padding-left: 14px; list-style: none; display: grid; gap: 3px; }
+.annotation-replies .reply-action { color: var(--accent); font-weight: 600; text-transform: uppercase; font-size: 10.5px; letter-spacing: .04em; }
+.annotation-form { margin-top: 9px; display: grid; gap: 6px; }
+.annotation-form textarea, .annotation-form input { width: 100%; box-sizing: border-box; padding: 6px 8px; font: inherit; font-size: 12px; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 7px; resize: vertical; }
+.annotation-form-row { display: flex; gap: 6px; }
+.annotation-form-row input { flex: 1; }
+.annotation-form button { padding: 6px 12px; font: inherit; font-size: 12px; white-space: nowrap; color: var(--panel); background: var(--accent); border: 0; border-radius: 7px; cursor: pointer; }
+.annotation-form button:hover { background: var(--hover-accent); }
 .ref-group { display: contents; }
 button.artifact-ref { width: 100%; font: inherit; text-align: left; cursor: pointer; }
 .artifact-preview { margin: 0 0 8px; padding: 9px; border: 1px solid var(--border); border-top: 0; border-radius: 0 0 8px 8px; background: var(--panel-2); overflow-x: auto; font-size: 12px; }

@@ -131,6 +131,27 @@ experiment owns its remote namespace.
 
 If an experiment consumes another experiment's artifact, treat the upstream artifact as read-only and reference it explicitly as an input.
 
+## Annotation ownership
+
+Human annotations follow the same one-writer rule as notes, applied to a pair of
+files per experiment:
+
+```text
+notes/annotations/<experiment-id>.jsonl          human writes, agents read
+notes/annotations/<experiment-id>.replies.jsonl  the note's owner writes
+```
+
+Neither side ever writes the other's file, so no locking is required and neither
+can clobber the other. Resolution state is derived (annotation ids minus replied
+ids) rather than stored, so there is no shared mutable field to contend over.
+
+Only the worker that owns the experiment note replies to its annotations. A
+sibling worker may read them but must not answer on another worker's behalf.
+
+Hooks deliver annotations to a main session. A dispatched subagent may never load
+this skill, so a coordinator that spawns workers is responsible for passing
+outstanding annotations into the worker brief.
+
 ## Code isolation
 
 For code-changing parallel experiments, give every worker an isolated Git worktree or equivalent checkout.
