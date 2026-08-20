@@ -130,9 +130,18 @@ class LabcoatStore:
                 if not (self.repository_root / ref.path).exists():
                     warnings.append(f"{note.id}: missing code ref {ref.path}")
             for artifact in note.artifacts:
-                if not (self.repository_root / artifact.path).exists():
+                if artifact.is_external:
+                    # Remote evidence cannot be existence-checked here, and remote storage
+                    # is mutable, so the reference must carry its own immutable identity.
+                    if not artifact.digest:
+                        warnings.append(
+                            f"{note.id}: external artifact {artifact.path} has no digest; "
+                            "remote storage is mutable, so this reference may not identify "
+                            "the object this run produced"
+                        )
+                elif not (self.repository_root / artifact.path).exists():
                     warnings.append(f"{note.id}: missing artifact {artifact.path}")
-            patch = note.code_snapshot.patch
+            patch = note.code_snapshot.patch if note.code_snapshot else None
             if patch and not (self.repository_root / patch).exists():
                 warnings.append(f"{note.id}: missing code snapshot patch {patch}")
         return warnings

@@ -92,6 +92,21 @@ A replay view should combine:
 
 Replay means reconstructing what was executed, not merely opening the current version of the repository.
 
+## External artifacts
+
+An artifact `path` may be a URI rather than a repository-relative file. The
+serialized `is_external` flag on each artifact distinguishes the two.
+
+Renderers must:
+
+- never resolve an external artifact through the repository file endpoint — it is
+  a reference, not a file the repository can serve;
+- link only schemes a client can actually follow (`http`, `https`), and present
+  others (`s3`, `mlflow`, `dvc`, `wandb`, …) as selectable text;
+- show `digest` when present, and mark an external artifact without one as
+  unverified, because remote storage is mutable;
+- not treat an unresolvable external reference as a missing artifact.
+
 ## Note body markdown
 
 Note bodies are Markdown. Any tool that renders them must support at least the

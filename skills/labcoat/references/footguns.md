@@ -78,6 +78,19 @@ Match replication to claim strength.
 
 Capture evidence before it can disappear.
 
+## External evidence
+
+- remote object overwritten in place, so the URI now resolves to different evidence
+- bucket lifecycle rule or tracking-server pruning deleted the artifact
+- unversioned URI recorded, so the run that produced it is unidentifiable
+- credentials or network absent at read time, so the reference cannot be checked
+- remote retention shorter than the useful life of the conclusion
+- local and remote copies diverge and the note does not say which was evaluated
+
+An artifact the repository cannot verify needs an immutable identity: a digest,
+a versioned URI, or an immutable run ID. Record it when the note is written, not
+when someone later needs it.
+
 ## Environment drift
 
 - dependency resolver changes versions

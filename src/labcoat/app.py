@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .live import LabcoatEvent, LiveLabcoat
+from .models import is_uri
 
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -151,6 +152,11 @@ def create_app(
     @app.get("/api/file")
     def repository_file(path: str):
         current = store()
+        if is_uri(path):
+            raise HTTPException(
+                status_code=400,
+                detail="External artifact URIs are references, not repository files",
+            )
         candidate = (current.repository_root / path).resolve()
         try:
             candidate.relative_to(current.repository_root)
