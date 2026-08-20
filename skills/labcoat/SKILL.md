@@ -165,6 +165,18 @@ Outcome is exactly one of:
 - `INCONCLUSIVE`
 - `BLOCKED`
 
+Every completed note must also state its evidence in plain language, under
+`Interpretation` → `Plain-language summary`, answering three questions for a
+competent colleague outside the subfield:
+
+1. **What does this mean?** (Logic) — the claim, without jargon or bare metric names.
+2. **How do you know?** (Evidence) — the specific measurement that forces it, with its number and its comparison.
+3. **Why does it matter?** (Utility) — what decision, direction, or constraint changes. "Nothing changes" is a valid answer; say it explicitly.
+
+A result nobody outside the run can interpret is not yet a result. This is a
+restatement, not a softening: it must not overstate the outcome, and it must not
+contradict `Observation` or `Limitations`.
+
 Repository decision is exactly one of:
 
 - `KEEP`
@@ -228,7 +240,7 @@ Before branching to the next question:
 3. Determine touched files from repository state.
 4. Complete the structured note owned by this experiment.
 5. Classify the outcome.
-6. Decide `KEEP`, `REVERT`, or `PARTIAL`.
+6. Decide `KEEP`, `REVERT`, or `PARTIAL` (or `NONE` if no repository changes were made).
 7. Consolidate or revert the experiment's source tree/worktree.
 8. Choose the next hypothesis from the evidence.
 

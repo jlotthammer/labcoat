@@ -92,6 +92,42 @@ A replay view should combine:
 
 Replay means reconstructing what was executed, not merely opening the current version of the repository.
 
+## Note body markdown
+
+Note bodies are Markdown. Any tool that renders them must support at least the
+subset below, because experiment records legitimately need it and silently
+mangling evidence is worse than not rendering it.
+
+Required support:
+
+- ATX headings, `#` through `######`
+- fenced code blocks, with an optional language tag, rendered verbatim
+- unordered and ordered lists, including indented nesting
+- GitHub-flavoured pipe tables, including the alignment row (`---`, `:---`, `---:`, `:---:`)
+- inline code, bold, italic, and links
+- blockquotes
+
+Tables are not optional. Results, gate evaluations, and per-replicate summaries
+are inherently tabular, and a renderer that drops table structure turns a
+measurement table into an unreadable run of delimiters.
+
+Renderer requirements:
+
+- Escape note text before applying inline rules. Note bodies are untrusted input;
+  a note must never be able to inject markup or script into a viewer.
+- Restrict link targets to relative paths and the `http`, `https`, and `mailto`
+  schemes. Render other schemes as plain text.
+- Normalise ragged table rows to the header width rather than dropping cells.
+- Prefer degrading to escaped plain text over emitting broken structure.
+
+Authors should keep to this subset. Constructs outside it — raw HTML, reference
+links, footnotes, definition lists, nested tables — may not survive projection
+and must not be load-bearing for an experiment's evidence.
+
+Sections are delimited by `##` headings, so headings inside a section body must
+start at `###`.
+
+
 ## Projection rule
 
 Labcoat must remain a projection.
