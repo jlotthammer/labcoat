@@ -30,7 +30,7 @@ ID | Date | State | Class | Direction | Outcome | Decision | Headline | Note
 
 ```yaml
 ---
-schema_version: 1
+schema_version: 2
 id: 2026-08-13-003
 date: 2026-08-13
 state: COMPLETE
@@ -96,7 +96,14 @@ summary_metrics:
 
 Required integer for machine-readable compatibility.
 
-Current version: `1`.
+Current version: `2`.
+
+Version history:
+
+- `2` — adds `decision: NONE`, optional `code_snapshot` for observational notes,
+  external artifact URIs, and the artifact `digest` field. Notes using any of
+  these fail to parse on schema-1-only tooling; write `schema_version: 2`.
+- `1` — initial schema. Version-1 notes remain valid and never need migration.
 
 ### `id`
 
@@ -395,7 +402,34 @@ Each artifact:
 `dvc://...`, `wandb://...`, `https://...`). Large or remotely managed evidence
 (checkpoints, tracked runs, datasets) should be referenced by URI rather than
 copied under `notes/artifacts/`. Local paths are validated for existence;
-external URIs are recorded as-is.
+external URIs are not, because the repository cannot resolve them.
+
+That exemption is the reason external artifacts need `digest`:
+
+```yaml
+- path: s3://team-bucket/checkpoints/2026-08-13-003/model.pt
+  kind: checkpoint
+  description: "Retained fine-tuned checkpoint."
+  digest: "sha256:9f2c…"        # or an ETag, or an immutable versioned URI
+```
+
+A local artifact can be hashed from the repository. A remote object cannot, and
+remote storage is mutable: buckets get overwritten, tracking servers get pruned,
+lifecycle rules delete. An external reference without an immutable identity
+records *where* evidence lived, not *which* evidence it was. Give every external
+artifact one of:
+
+- `digest` — content hash or ETag,
+- a version-pinned URI (`s3://bucket/key?versionId=…`),
+- or an immutable run identifier (`mlflow://run/<run-id>/artifacts/...`).
+
+Loading a note with an external artifact and no `digest` produces a validation
+warning. It is a warning rather than an error because existing notes predate the
+field, but treat it as a defect in new work.
+
+Note also that external evidence has a retention lifetime independent of Git.
+If evidence must survive indefinitely, keep it in the repository or record the
+retention policy under `Configuration / environment`.
 
 ```yaml
 - path: notes/artifacts/2026-08-13-003/results.csv

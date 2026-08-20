@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,57 @@ def test_store_rejects_unknown_parent(tmp_path: Path):
     (notes / "001.md").write_text(source)
 
     with pytest.raises(LabcoatValidationError, match="unknown parent"):
+        LabcoatStore.load(tmp_path)
+
+
+def test_external_artifact_uris_skip_existence_warning(tmp_path: Path):
+    notes = tmp_path / "notes" / "2026-08-01"
+    notes.mkdir(parents=True)
+    source = (FIXTURE_ROOT / "notes" / "2026-08-01" / "001-neighbor-search.md").read_text()
+    source = source.replace(
+        "artifacts:\n",
+        "artifacts:\n"
+        "- path: s3://bucket/checkpoints/model.pt\n"
+        "  kind: checkpoint\n"
+        "  description: remote checkpoint\n"
+        "- path: notes/artifacts/2026-08-01-001/missing.csv\n"
+        "  kind: results\n"
+        "  description: local file that does not exist\n",
+    )
+    (notes / "001.md").write_text(source)
+
+    store = LabcoatStore.load(tmp_path)
+    # External URIs skip the *existence* check; the digest-less external
+    # reference still draws its own integrity warning.
+    assert not any("missing artifact" in w and "s3://" in w for w in store.warnings)
+    assert any("missing.csv" in w for w in store.warnings)
+
+
+def test_observational_note_allows_decision_none_without_snapshot(tmp_path: Path):
+    notes = tmp_path / "notes" / "2026-08-01"
+    notes.mkdir(parents=True)
+    source = (FIXTURE_ROOT / "notes" / "2026-08-01" / "001-neighbor-search.md").read_text()
+    source = source.replace("decision: KEEP", "decision: NONE")
+    source = re.sub(r"code_snapshot:\n(  .*\n)+", "", source)
+    # A genuinely observational note names no repository code; with code_refs
+    # retained alongside executed evidence, omitting the snapshot is an error.
+    source = re.sub(r"code_refs:\n(- .*\n|  .*\n)+", "code_refs: []\n", source)
+    (notes / "001.md").write_text(source)
+
+    store = LabcoatStore.load(tmp_path)
+    note = store.experiments[0]
+    assert note.decision == "NONE"
+    assert note.code_snapshot is None
+
+
+def test_repository_decision_requires_code_snapshot(tmp_path: Path):
+    notes = tmp_path / "notes" / "2026-08-01"
+    notes.mkdir(parents=True)
+    source = (FIXTURE_ROOT / "notes" / "2026-08-01" / "001-neighbor-search.md").read_text()
+    source = re.sub(r"code_snapshot:\n(  .*\n)+", "", source)
+    (notes / "001.md").write_text(source)
+
+    with pytest.raises(Exception, match="requires code_snapshot"):
         LabcoatStore.load(tmp_path)
 
 

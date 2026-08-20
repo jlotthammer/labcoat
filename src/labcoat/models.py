@@ -1,14 +1,32 @@
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+
+
+# A URI scheme, per RFC 3986: letter then letters/digits/+/-/. before "://".
+# Deliberately not an allow-list — tools invent their own (mlflow://, dvc://,
+# wandb://) and a note may legitimately reference any of them.
+_URI_SCHEME = re.compile(r"^(?P<scheme>[a-z][a-z0-9+.\-]*)://", re.IGNORECASE)
+
+
+def is_uri(path: str) -> bool:
+    """True when `path` is a URI reference rather than a repository-relative path."""
+    return _URI_SCHEME.match(path) is not None
+
+# Artifact kinds that assert code was executed, and therefore require a
+# reconstructible code snapshot regardless of repository decision.
+EXECUTED_EVIDENCE_KINDS = frozenset(
+    {"results", "log", "profile", "trace", "checkpoint", "generated-data"}
+)
 
 
 ExperimentClass = Literal["EXPLORATORY", "CONFIRMATORY", "REPRODUCTION"]
 ExperimentState = Literal["ACTIVE", "COMPLETE", "ABANDONED"]
 ExperimentStatus = Literal["SUPPORTED", "REJECTED", "INCONCLUSIVE", "BLOCKED"]
-RepositoryDecision = Literal["KEEP", "REVERT", "PARTIAL"]
+RepositoryDecision = Literal["KEEP", "REVERT", "PARTIAL", "NONE"]
 ParentRelation = Literal[
     "motivated-by",
     "follow-up-to",
@@ -58,6 +76,22 @@ class ArtifactRef(BaseModel):
     path: str
     kind: str
     description: str
+    # Immutable identity for evidence the repository cannot hash itself.
+    digest: str | None = None
+
+    @property
+    def scheme(self) -> str | None:
+        """URI scheme when the path is a URI, else None."""
+        match = _URI_SCHEME.match(self.path)
+        return match.group("scheme").lower() if match else None
+
+    # computed_field, not a bare property: the frontend branches on this, and a
+    # plain property is silently dropped by model_dump().
+    @computed_field
+    @property
+    def is_external(self) -> bool:
+        """True when path is a URI (s3://, mlflow://, ...) rather than a repo-relative file."""
+        return self.scheme is not None
 
 
 class SummaryMetric(BaseModel):
@@ -84,7 +118,7 @@ class ExperimentNote(BaseModel):
     tags: list[str] = Field(default_factory=list)
     parents: list[ParentLink] = Field(default_factory=list)
     repository: RepositoryContext
-    code_snapshot: CodeSnapshot
+    code_snapshot: CodeSnapshot | None = None
     code_refs: list[CodeRef] = Field(default_factory=list)
     artifacts: list[ArtifactRef] = Field(default_factory=list)
     summary_metrics: list[SummaryMetric] = Field(default_factory=list)
@@ -99,6 +133,29 @@ class ExperimentNote(BaseModel):
                 raise ValueError(f"{self.state} experiment requires status")
             if self.decision is None:
                 raise ValueError(f"{self.state} experiment requires decision")
+            # A repository disposition asserts code changes; those must be reconstructible.
+            if self.decision != "NONE" and self.code_snapshot is None:
+                raise ValueError(
+                    f"decision {self.decision} requires code_snapshot; use decision NONE "
+                    "for experiments that made no repository changes"
+                )
+            # NONE means "no repository changes to disposition", not "provenance
+            # optional". Artifact kind alone cannot prove repository code ran --
+            # profiling an external system yields results without it -- but naming
+            # repository code_refs *and* holding executed evidence does: the note
+            # points at code that defines the experiment while claiming nothing
+            # reconstructible produced the numbers.
+            if self.code_snapshot is None and self.code_refs:
+                executed = sorted(
+                    {a.kind for a in self.artifacts if a.kind in EXECUTED_EVIDENCE_KINDS}
+                )
+                if executed:
+                    raise ValueError(
+                        "code_snapshot is required when the note names repository code_refs "
+                        f"and holds executed evidence (artifact kinds: {', '.join(executed)}); "
+                        "decision NONE means no repository changes to keep, not that "
+                        "provenance may be omitted"
+                    )
         return self
 
 

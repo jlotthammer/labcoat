@@ -125,6 +125,10 @@ notes/artifacts/2026-08-13-a7f2c9d1/run.patch
 
 Never let sibling experiments share a writable output directory.
 
+Evidence stored outside the repository (S3, MLflow, DVC, W&B, ...) is referenced
+by URI in the note's `artifacts` list; the same ownership rule applies — one
+experiment owns its remote namespace.
+
 If an experiment consumes another experiment's artifact, treat the upstream artifact as read-only and reference it explicitly as an input.
 
 ## Code isolation
