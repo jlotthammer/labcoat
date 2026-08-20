@@ -10,11 +10,14 @@ const source = readFileSync(join(root, 'src/labcoat/static/app.js'), 'utf8');
 
 // The renderer is plain functions with no imports, so slicing them out and
 // evaluating is enough to exercise the real code rather than a copy.
+// Slice up to lineageCard: covers the renderer plus the pure view helpers.
+// Function bodies are not evaluated, so declarations referencing DOM globals
+// are safe as long as the tests only call the pure ones.
 const start = source.indexOf('function esc(');
-const end = source.indexOf('function experimentText(');
+const end = source.indexOf('function lineageCard(');
 assert.ok(start !== -1 && end > start, 'renderer functions not found in app.js');
-const { renderMarkdown, renderInlineMarkdown } = new Function(
-  `${source.slice(start, end)}\nreturn { renderMarkdown, renderInlineMarkdown };`,
+const { renderMarkdown, renderInlineMarkdown, splitCsvLine, csvTable, subsectionText } = new Function(
+  `${source.slice(start, end)}\nreturn { renderMarkdown, renderInlineMarkdown, splitCsvLine, csvTable, subsectionText };`,
 )();
 
 function check(name, fn) {
@@ -76,7 +79,9 @@ check('nested lists nest instead of emitting <p> inside <ul>', () => {
 });
 
 check('links render and unsafe schemes are stripped', () => {
-  assert.ok(renderInlineMarkdown('[r](notes/x.json)').includes('<a href="notes/x.json">r</a>'));
+  // A repo-relative file path is an editor target, not an href; see the
+  // source-path check below.
+  assert.ok(renderInlineMarkdown('[r](notes/x.json)').includes('data-path="notes/x.json"'));
   assert.ok(renderInlineMarkdown('[r](https://example.org)').includes('href="https://example.org"'));
   const bad = renderInlineMarkdown('[click](javascript:alert(1))');
   assert.ok(!bad.includes('<a'), 'javascript: URLs must not become links');
@@ -93,6 +98,54 @@ check('code fences still win over table detection', () => {
   const html = renderMarkdown('```\n| a |\n| --- |\n```');
   assert.ok(html.includes('<pre><code>'));
   assert.ok(!html.includes('<table>'));
+});
+
+check('repo source paths become editor links, not hrefs', () => {
+  const html = renderInlineMarkdown('see [decision_rule](analysis/audit.py:decision_rule)');
+  assert.ok(html.includes('class="code-ref inline-code-ref"'));
+  assert.ok(html.includes('data-path="analysis/audit.py"'));
+  assert.ok(html.includes('data-symbol="decision_rule"'));
+  assert.ok(!html.includes('href='), 'source refs open via the editor handler, not href');
+});
+
+check('source path without a symbol still links', () => {
+  const html = renderInlineMarkdown('[driver](scripts/run_full.sh)');
+  assert.ok(html.includes('data-path="scripts/run_full.sh"'));
+  assert.ok(!html.includes('data-symbol'));
+});
+
+check('URLs are not mistaken for source paths', () => {
+  const html = renderInlineMarkdown('[report](https://example.org/report.html)');
+  assert.ok(html.includes('href="https://example.org/report.html"'));
+  assert.ok(!html.includes('code-ref'));
+});
+
+check('csv fields with commas and quotes survive', () => {
+  assert.deepEqual(splitCsvLine('a,b,c'), ['a', 'b', 'c']);
+  assert.deepEqual(splitCsvLine('"a,1",b'), ['a,1', 'b']);
+  assert.deepEqual(splitCsvLine('"say ""hi""",b'), ['say "hi"', 'b']);
+  assert.deepEqual(splitCsvLine('a,,c'), ['a', '', 'c']);
+});
+
+check('csv renders a table and escapes content', () => {
+  const html = csvTable('k,silhouette\n30,0.0393\n<script>,x');
+  assert.ok(html.includes('<th>k</th>'));
+  assert.ok(html.includes('<td>0.0393</td>'));
+  assert.ok(!html.includes('<script>'));
+});
+
+check('csv preview truncates and says so', () => {
+  const rows = Array.from({length: 500}, (unused, i) => `${i},${i * 2}`).join('\n');
+  const html = csvTable(`a,b\n${rows}`);
+  assert.ok(/further rows not shown/.test(html));
+  assert.equal((html.match(/<tr>/g) || []).length, 201, 'header + 200 rows');
+});
+
+check('subsectionText extracts one ### block', () => {
+  const section = '### Plain-language summary\n\nplain words\n\n### Observation\n\ntechnical';
+  assert.equal(subsectionText(section, 'Plain-language summary'), 'plain words');
+  assert.equal(subsectionText(section, 'Observation'), 'technical');
+  assert.equal(subsectionText(section, 'Nope'), '');
 });
 
 console.log('\nall renderer checks passed');

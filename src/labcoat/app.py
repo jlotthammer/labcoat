@@ -36,7 +36,7 @@ def create_app(
         finally:
             await live.stop()
 
-    app = FastAPI(title="Labcoat", version="0.8.0", lifespan=lifespan)
+    app = FastAPI(title="Labcoat", version="0.9.0", lifespan=lifespan)
     app.state.live = live
 
     def store():
@@ -162,6 +162,22 @@ def create_app(
             candidate.relative_to(current.repository_root)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="Path escapes repository") from exc
+        # The schema tells authors to record a containing directory rather than
+        # enumerating shards, so directories must be browsable, not 404.
+        if candidate.is_dir():
+            entries = sorted(
+                (
+                    {
+                        "name": child.name,
+                        "path": str(child.relative_to(current.repository_root)),
+                        "is_dir": child.is_dir(),
+                        "bytes": child.stat().st_size if child.is_file() else None,
+                    }
+                    for child in candidate.iterdir()
+                ),
+                key=lambda item: (not item["is_dir"], item["name"]),
+            )
+            return {"kind": "directory", "path": path, "entries": entries}
         if not candidate.is_file():
             raise HTTPException(status_code=404, detail="File not found")
         return FileResponse(candidate)

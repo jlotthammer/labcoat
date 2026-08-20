@@ -528,8 +528,10 @@ shapes, distributions, checkpoints, structures, seeds, manifests, or revisions.
 
 Observed evidence.
 
-Use exact tables where possible. For multiple runs/replicates, identify each
-run and its output/artifact location.
+Decision-determining numbers belong in `summary_metrics`; everything else belongs
+in an artifact and is rendered from it. Do not transcribe machine-readable
+measurements into prose tables. For multiple runs/replicates, identify each run
+and its output/artifact location.
 
 ### Artifacts
 

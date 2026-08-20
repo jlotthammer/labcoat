@@ -43,6 +43,10 @@ State one falsifiable claim or explicit question.
 
 ## Expected observation
 
+Define each metric in plain terms on first use — its scale, its direction, and
+what a good and a bad value look like — so this section reads without subfield
+knowledge.
+
 **Supports:** What should be observed if the hypothesis is supported?
 
 **Rejects:** What should be observed if the hypothesis is rejected?
@@ -83,7 +87,10 @@ Identify the actual evaluated inputs, shapes, distributions, datasets/splits, ch
 
 ## Results
 
-Record observed evidence. Prefer exact tables and measurements over narrative.
+Record what was observed. Put the decision-determining numbers in
+`summary_metrics` and reference artifacts for the rest — Labcoat renders CSV and
+JSON artifacts as tables. Do not transcribe machine-readable numbers into prose
+tables here.
 
 ### Artifacts
 
