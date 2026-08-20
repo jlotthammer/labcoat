@@ -107,6 +107,19 @@ Renderers must:
   unverified, because remote storage is mutable;
 - not treat an unresolvable external reference as a missing artifact.
 
+## Evidence rendering
+
+Measurements live in artifacts, not in note prose. A viewer is expected to render
+CSV and JSON artifacts as tables directly from the file, and to render a
+directory artifact as a browsable listing rather than a missing file.
+
+This is what keeps the note honest: a rendered table cannot disagree with the
+artifact it came from, whereas a transcribed one can.
+
+Renderers should also treat a note-body link whose target is a repository-relative
+source path, optionally `path:symbol`, as a code reference that opens in an
+editor, rather than as a web link.
+
 ## Note body markdown
 
 Note bodies are Markdown. Any tool that renders them must support at least the

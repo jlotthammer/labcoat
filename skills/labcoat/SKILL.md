@@ -126,6 +126,29 @@ Edges belong to the child note. Do not edit an old note merely to add a later ch
 
 Semantic clustering may be inferred later, but inferred similarity is never a substitute for explicit causal/reasoning lineage.
 
+## Do not retype measurements into prose
+
+Notes carry reasoning. Artifacts carry measurements. Labcoat renders artifacts.
+
+Numbers that already exist in a machine-readable artifact must not be transcribed
+into the note body as hand-written tables. A transcribed table costs tokens to
+write, can drift from the artifact it claims to describe, and cannot be checked.
+
+- Put the 1–5 decision-determining numbers in `summary_metrics`, where
+  `baseline` carries the threshold or comparison and `result` the measurement.
+- Reference the artifact for everything else; the viewer renders CSV and JSON
+  artifacts as tables directly from the file.
+- Write prose only where judgement is required: what the number means, why it
+  settles the question, what it does not establish.
+
+Define a metric in plain terms the first time it appears, including its scale and
+direction, so `Expected observation` and the decision rule are readable without
+subfield knowledge. Name the metric, then say what a good and bad value look
+like.
+
+When reasoning depends on a specific implementation, link it: `[decision_rule](analysis/audit.py:decision_rule)`
+resolves to that source location so a reader can check the logic against the claim.
+
 ## Record code and evidence as navigable references
 
 Determine touched files from repository state, not memory.
