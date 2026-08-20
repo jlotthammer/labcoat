@@ -30,7 +30,7 @@ ID | Date | State | Class | Direction | Outcome | Decision | Headline | Note
 
 ```yaml
 ---
-schema_version: 2
+schema_version: 1
 id: 2026-08-13-003
 date: 2026-08-13
 state: COMPLETE
@@ -96,14 +96,7 @@ summary_metrics:
 
 Required integer for machine-readable compatibility.
 
-Current version: `2`.
-
-Version history:
-
-- `2` — adds `decision: NONE`, optional `code_snapshot` for observational notes,
-  external artifact URIs, and the artifact `digest` field. Notes using any of
-  these fail to parse on schema-1-only tooling; write `schema_version: 2`.
-- `1` — initial schema. Version-1 notes remain valid and never need migration.
+Current version: `1`.
 
 ### `id`
 
