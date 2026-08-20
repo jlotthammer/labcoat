@@ -16,8 +16,8 @@ const source = readFileSync(join(root, 'src/labcoat/static/app.js'), 'utf8');
 const start = source.indexOf('function esc(');
 const end = source.indexOf('function lineageCard(');
 assert.ok(start !== -1 && end > start, 'renderer functions not found in app.js');
-const { renderMarkdown, renderInlineMarkdown, splitCsvLine, csvTable, subsectionText } = new Function(
-  `${source.slice(start, end)}\nreturn { renderMarkdown, renderInlineMarkdown, splitCsvLine, csvTable, subsectionText };`,
+const { renderMarkdown, renderInlineMarkdown, splitCsvLine, csvTable, subsectionText, withoutSubsection } = new Function(
+  `${source.slice(start, end)}\nreturn { renderMarkdown, renderInlineMarkdown, splitCsvLine, csvTable, subsectionText, withoutSubsection };`,
 )();
 
 function check(name, fn) {
@@ -146,6 +146,42 @@ check('subsectionText extracts one ### block', () => {
   assert.equal(subsectionText(section, 'Plain-language summary'), 'plain words');
   assert.equal(subsectionText(section, 'Observation'), 'technical');
   assert.equal(subsectionText(section, 'Nope'), '');
+});
+
+check('withoutSubsection removes exactly one block and keeps the rest', () => {
+  const section = [
+    'preamble line',
+    '',
+    '### Plain-language summary',
+    '',
+    'plain words',
+    '',
+    '### Observation',
+    '',
+    'technical detail',
+    '',
+    '### Limitations',
+    '',
+    'caveats',
+  ].join('\n');
+  const rest = withoutSubsection(section, 'Plain-language summary');
+  assert.ok(!rest.includes('plain words'), 'the lifted block must not be repeated');
+  assert.ok(rest.includes('preamble line'));
+  assert.ok(rest.includes('technical detail'));
+  assert.ok(rest.includes('caveats'));
+  assert.ok(rest.includes('### Observation') && rest.includes('### Limitations'));
+});
+
+check('withoutSubsection is a no-op when the block is absent', () => {
+  const section = '### Observation\n\nonly this';
+  assert.equal(withoutSubsection(section, 'Plain-language summary'), section);
+});
+
+check('#### subheadings inside a block are not treated as separators', () => {
+  const section = '### Plain-language summary\n\n#### aside\n\nplain\n\n### Observation\n\ntech';
+  const rest = withoutSubsection(section, 'Plain-language summary');
+  assert.ok(!rest.includes('aside'), 'the whole block goes, including its subheadings');
+  assert.ok(rest.includes('tech'));
 });
 
 console.log('\nall renderer checks passed');
