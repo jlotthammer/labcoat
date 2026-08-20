@@ -126,29 +126,6 @@ Edges belong to the child note. Do not edit an old note merely to add a later ch
 
 Semantic clustering may be inferred later, but inferred similarity is never a substitute for explicit causal/reasoning lineage.
 
-## Do not retype measurements into prose
-
-Notes carry reasoning. Artifacts carry measurements. Labcoat renders artifacts.
-
-Numbers that already exist in a machine-readable artifact must not be transcribed
-into the note body as hand-written tables. A transcribed table costs tokens to
-write, can drift from the artifact it claims to describe, and cannot be checked.
-
-- Put the 1–5 decision-determining numbers in `summary_metrics`, where
-  `baseline` carries the threshold or comparison and `result` the measurement.
-- Reference the artifact for everything else; the viewer renders CSV and JSON
-  artifacts as tables directly from the file.
-- Write prose only where judgement is required: what the number means, why it
-  settles the question, what it does not establish.
-
-Define a metric in plain terms the first time it appears, including its scale and
-direction, so `Expected observation` and the decision rule are readable without
-subfield knowledge. Name the metric, then say what a good and bad value look
-like.
-
-When reasoning depends on a specific implementation, link it: `[decision_rule](analysis/audit.py:decision_rule)`
-resolves to that source location so a reader can check the logic against the claim.
-
 ## Record code and evidence as navigable references
 
 Determine touched files from repository state, not memory.
@@ -162,6 +139,10 @@ Keep distinct:
 For files that materially define the intervention, correctness oracle, benchmark, configuration, or analysis, record a structured `code_ref` with repository-relative path, role, and symbol when useful.
 
 For important logs, profiles, plots, checkpoints, generated data, traces, patches, and reports, record structured artifact references under the experiment's artifact namespace.
+
+When a claim in the prose depends on a specific implementation, link it inline:
+`[decision_rule](analysis/audit.py:decision_rule)`, so a reader can check the
+logic against the claim.
 
 Record the exact executed source tree with `code_snapshot`:
 
@@ -188,6 +169,15 @@ Outcome is exactly one of:
 - `INCONCLUSIVE`
 - `BLOCKED`
 
+Repository decision is exactly one of:
+
+- `KEEP`
+- `REVERT`
+- `PARTIAL`
+- `NONE` — the experiment made no repository changes whose disposition matters
+
+A successful command can reject a hypothesis. A failed command can support a prediction about failure behavior.
+
 Every completed note must also state its evidence in plain language, under
 `Interpretation` → `Plain-language summary`, answering three questions for a
 competent colleague outside the subfield:
@@ -196,17 +186,17 @@ competent colleague outside the subfield:
 2. **How do you know?** (Evidence) — the specific measurement that forces it, with its number and its comparison.
 3. **Why does it matter?** (Utility) — what decision, direction, or constraint changes. "Nothing changes" is a valid answer; say it explicitly.
 
-A result nobody outside the run can interpret is not yet a result. This is a
-restatement, not a softening: it must not overstate the outcome, and it must not
-contradict `Observation` or `Limitations`.
+It restates the evidence; it must not overstate the outcome or contradict `Observation` or `Limitations`.
 
-Repository decision is exactly one of:
+State measurements by reference, not transcription. Put the few
+decision-determining numbers in `summary_metrics` and cite the artifact for the
+rest; a transcribed table can silently drift from the artifact it describes and
+cannot be checked against it. Reserve prose for judgement: what a number means,
+why it settles the question, what it does not establish.
 
-- `KEEP`
-- `REVERT`
-- `PARTIAL`
-
-A successful command can reject a hypothesis. A failed command can support a prediction about failure behavior.
+Define a metric in plain terms on first use — its scale, its direction, and what
+a good and a bad value look like — so the decision rule is readable without
+subfield knowledge.
 
 ## Keep / revert discipline
 
