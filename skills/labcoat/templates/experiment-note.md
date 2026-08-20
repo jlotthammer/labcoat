@@ -97,6 +97,19 @@ Explain the important artifacts and what evidence each contains.
 
 ## Interpretation
 
+### Plain-language summary
+
+Answer all three in prose a competent colleague outside this subfield can follow.
+No unexplained jargon, no bare metric names.
+
+**What does this mean?** (Logic) The claim in plain terms.
+
+**How do you know?** (Evidence) The specific measurement that forces that claim,
+with its number and the comparison it is measured against.
+
+**Why does it matter?** (Utility) What changes because of this — a decision, a
+direction now closed off, a constraint on future work. If nothing changes, say so.
+
 ### Observation
 
 State only what the measurements directly establish.
@@ -121,7 +134,7 @@ When finishing, set frontmatter `state` to `COMPLETE` or `ABANDONED`, add `statu
 
 When finishing, add frontmatter `decision` and explain exactly what survives:
 
-`KEEP`, `REVERT`, or `PARTIAL`.
+`KEEP`, `REVERT`, `PARTIAL`, or `NONE` (no repository changes were made).
 
 In concurrent work, `KEEP` is branch/workstream-local until integration.
 

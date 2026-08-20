@@ -202,10 +202,18 @@ Repository decision. Exactly one:
 - `KEEP`
 - `REVERT`
 - `PARTIAL`
+- `NONE`
+
+`NONE` asserts the experiment made no repository changes whose disposition
+matters (observation, diagnosis, analysis of existing behavior). It is an
+explicit claim, not a default — use it instead of omitting the field.
 
 May be omitted while `state: ACTIVE`.
 
 Required for `COMPLETE` and `ABANDONED`.
+
+Any decision other than `NONE` requires a `code_snapshot`: you cannot
+disposition code changes you cannot reconstruct.
 
 ### `headline`
 
@@ -316,6 +324,13 @@ code_snapshot:
 
 This pair identifies the code that produced the evidence.
 
+`code_snapshot` may be omitted only when the experiment executed no repository
+code (a blocked experiment, a pure observation of external systems, a
+hypothesis recorded before any run). Any conclusion based on executed
+repository code requires a reconstructible snapshot, and any `decision` other
+than `NONE` requires one — validation rejects the note otherwise. When in
+doubt, record it.
+
 - `commit` is always required for meaningful executed evidence.
 - `patch: null` means the run used that commit exactly.
 - If the run used uncommitted modifications, preserve them as a replayable patch and record its path.
@@ -371,9 +386,24 @@ Parallel experiments must never share a writable artifact directory.
 Each artifact:
 
 ```yaml
-- path: <stable local path>
+- path: <stable local path or external URI>
   kind: <kind>
   description: <short description>
+```
+
+`path` may be a repo-relative file or an external URI (`s3://...`, `mlflow://...`,
+`dvc://...`, `wandb://...`, `https://...`). Large or remotely managed evidence
+(checkpoints, tracked runs, datasets) should be referenced by URI rather than
+copied under `notes/artifacts/`. Local paths are validated for existence;
+external URIs are recorded as-is.
+
+```yaml
+- path: notes/artifacts/2026-08-13-003/results.csv
+  kind: results
+  description: "Per-shape benchmark results."
+- path: s3://team-bucket/checkpoints/2026-08-13-003/model.pt
+  kind: checkpoint
+  description: "Retained fine-tuned checkpoint."
 ```
 
 Common `kind` values:
@@ -480,6 +510,14 @@ Explain important artifacts and what evidence each contains.
 
 ## Interpretation
 
+### Plain-language summary
+
+Required. Three questions, answered for a competent colleague outside the subfield:
+
+- **What does this mean?** (Logic)
+- **How do you know?** (Evidence)
+- **Why does it matter?** (Utility)
+
 ### Observation
 
 What the measurements directly establish.
@@ -498,9 +536,10 @@ What prevents a stronger conclusion.
 
 ## Repository decision
 
-`KEEP`, `REVERT`, or `PARTIAL`.
+`KEEP`, `REVERT`, `PARTIAL`, or `NONE`.
 
-State exactly which code/config changes survive.
+State exactly which code/config changes survive. Use `NONE` when the
+experiment made no repository changes.
 
 ## Next hypothesis
 

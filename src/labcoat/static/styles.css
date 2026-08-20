@@ -114,6 +114,14 @@ p { line-height: 1.5; }
 .markdown-body pre { overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); }
 .markdown-body pre code { padding: 0; background: transparent; }
 .markdown-body blockquote { margin: 8px 0; padding: 2px 10px; border-left: 3px solid var(--accent); color: var(--muted); }
+.markdown-body h2, .markdown-body h3 { margin: 14px 0 6px; color: var(--text); font-size: 12.5px; letter-spacing: .01em; }
+.markdown-body h2:first-child, .markdown-body h3:first-child { margin-top: 5px; }
+.markdown-body a { color: var(--accent); text-decoration: none; border-bottom: 1px solid var(--accent-soft); }
+.markdown-body a:hover { border-bottom-color: var(--accent); }
+.markdown-body table { display: block; width: max-content; max-width: 100%; overflow-x: auto; margin: 9px 0; border-collapse: collapse; font-size: 12px; }
+.markdown-body th, .markdown-body td { padding: 5px 9px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.markdown-body thead th { background: var(--panel-2); color: var(--text); font-weight: 600; white-space: nowrap; }
+.markdown-body tbody tr:nth-child(even) { background: var(--panel-3); }
 .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
 .metric-card { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--panel-2); }
 .metric-card .name { font-size: 11px; color: var(--muted); }
