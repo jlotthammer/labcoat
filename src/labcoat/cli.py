@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import uvicorn
@@ -94,6 +95,20 @@ def main(argv: list[str] | None = None) -> int:
             return 1 if (args.open and blocking) else 0
 
         if args.command == "serve":
+            # There is no authentication, and the API reads any file under the
+            # repository root, writes annotations, and can spawn an editor
+            # process. Loopback is the only safe default; anything else is a
+            # deliberate choice that should be visible.
+            if args.host not in {"127.0.0.1", "::1", "localhost"}:
+                print(
+                    f"warning: serving on {args.host} exposes this repository to the network.\n"
+                    "         Labcoat has no authentication: any client that can reach this\n"
+                    "         port can read every file under the repository root, write\n"
+                    "         annotations, and trigger an editor launch on this machine.\n"
+                    "         For a remote host, keep the loopback default and forward the\n"
+                    "         port instead:  ssh -N -L 8765:127.0.0.1:8765 <host>",
+                    file=sys.stderr,
+                )
             uvicorn.run(
                 create_app(
                     args.repository,
