@@ -12,5 +12,6 @@
     "science",
     "ml"
   ],
-  "skills": "./skills/"
+  "skills": "./skills/",
+  "hooks": "./hooks/labcoat-hooks.json"
 }

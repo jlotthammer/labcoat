@@ -237,3 +237,43 @@ def test_validate_does_not_warn_on_a_genuinely_new_direction(tmp_path: Path):
     write_note(tmp_path, VALID.replace("id: x-1", "id: x-3").replace("direction: d", "direction: numerical-stability"), name="c.md")
     finished = run(VALIDATE, str(tmp_path), "--skip-preregistration")
     assert "warning:" not in finished.stdout
+
+
+# --- plugin-bundled hooks -----------------------------------------------------
+
+
+def test_plugin_declares_its_hooks():
+    """Installing the plugin must bring the enforcement, not just the scripts.
+
+    Without this, every user has to hand-edit settings.json, which reintroduces
+    the exact gap the vendored validator exists to close.
+    """
+    import json
+
+    manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+    assert manifest.get("hooks") == "./hooks/labcoat-hooks.json"
+
+
+def test_bundled_hook_commands_point_at_files_that_exist():
+    """${CLAUDE_PLUGIN_ROOT} resolves to the plugin root, so the tail of each
+    command must be a real path relative to this repository."""
+    import json
+    import re
+
+    spec = json.loads((ROOT / "hooks" / "labcoat-hooks.json").read_text())
+    events = spec["hooks"]
+    assert set(events) == {"SessionStart", "UserPromptSubmit", "Stop"}
+
+    seen_modes = set()
+    for event, entries in events.items():
+        for entry in entries:
+            for hook in entry["hooks"]:
+                command = hook["command"]
+                relative = re.search(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"]+)", command)
+                assert relative, f"{event}: command does not use CLAUDE_PLUGIN_ROOT"
+                target = ROOT / relative.group(1)
+                assert target.is_file(), f"{event}: {relative.group(1)} does not exist"
+                seen_modes.add((event, command.rsplit("--mode ", 1)[1]))
+
+    assert ("Stop", "gate") in seen_modes, "Stop must gate, not merely inject"
+    assert ("UserPromptSubmit", "inject") in seen_modes, "mid-run guidance needs UserPromptSubmit"

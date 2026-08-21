@@ -1,0 +1,41 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/labcoat/scripts/labcoat-stop-hook.py\" --mode inject",
+            "timeout": 30,
+            "statusMessage": "Checking Labcoat annotations…"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/labcoat/scripts/labcoat-stop-hook.py\" --mode inject",
+            "timeout": 30,
+            "statusMessage": "Checking Labcoat annotations…"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/labcoat/scripts/labcoat-stop-hook.py\" --mode gate",
+            "timeout": 120,
+            "statusMessage": "Validating Labcoat notes…"
+          }
+        ]
+      }
+    ]
+  }
+}
