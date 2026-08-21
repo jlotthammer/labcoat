@@ -637,7 +637,7 @@ function renderLineageTab(e) {
 
 function codeReferences(e) {
   return (e.code_refs || []).map(ref => `
-    <button class="ref code-ref" data-path="${esc(ref.path)}">
+    <button class="ref code-ref" data-path="${esc(ref.path)}"${ref.symbol ? ` data-symbol="${esc(ref.symbol)}"` : ''}>
       <div><code>${esc(ref.path)}${ref.symbol ? ' :: ' + esc(ref.symbol) : ''}</code><small>${esc(ref.role)}</small></div>
       <span class="ref-action">Open in VS Code ↗</span>
     </button>`).join('');
@@ -764,7 +764,8 @@ function renderInspector(e) {
     // The server launches the editor. Navigating to a vscode:// URL from here
     // works in a browser but is silently dropped by the desktop webview.
     const response = await fetch(
-      `/api/open-in-editor?path=${encodeURIComponent(link.dataset.path)}&editor=${PREFERRED_EDITOR}`,
+      `/api/open-in-editor?path=${encodeURIComponent(link.dataset.path)}&editor=${PREFERRED_EDITOR}`
+        + (link.dataset.symbol ? `&symbol=${encodeURIComponent(link.dataset.symbol)}` : ''),
       {method: 'POST'},
     );
     if (!response.ok) {
