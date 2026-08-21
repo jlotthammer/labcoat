@@ -178,7 +178,18 @@ numerical-stability
 paper-figure-3-reproduction
 ```
 
-Reuse an existing direction when the work belongs to the same question family. Create a new one only when the broader line of inquiry changes.
+Reuse an existing direction when the work belongs to the same question family. Create a
+new one only when the broader line of inquiry changes. `direction` is free text, so a
+typo silently creates a separate one-note cluster that `find.py --direction` will never
+return; list what exists before choosing:
+
+```bash
+uv run path/to/labcoat/skills/labcoat/scripts/find.py --list-directions
+```
+
+There is no registry of directions. The groups shown by tooling are derived by grouping
+notes on this field, so reusing a slug is the only thing that puts two experiments in
+the same direction.
 
 `direction` is canonical human organization. Labcoat may infer semantic clusters, but inferred clusters must remain visibly distinct from causal lineage.
 

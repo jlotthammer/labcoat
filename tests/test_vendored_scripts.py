@@ -207,3 +207,33 @@ def test_dependency_gate_exits_two_not_one():
     assert "exit 2" in text
     assert "exit 1" not in text
     assert os.access(CHECK_DEPS, os.X_OK), "gate must be executable"
+
+
+def test_find_lists_directions_with_counts(tmp_path: Path):
+    """`direction` is free text with a reuse convention, so authors need to see
+    what already exists in order to reuse it."""
+    write_note(tmp_path, VALID)
+    write_note(tmp_path, VALID.replace("id: x-1", "id: x-2"), name="b.md")
+    write_note(tmp_path, VALID.replace("id: x-3", "id: x-3").replace("direction: d", "direction: other"), name="c.md")
+    finished = run(FIND, str(tmp_path), "--list-directions")
+    assert finished.returncode == 0
+    assert "direction(s) across" in finished.stdout
+    assert "other" in finished.stdout
+
+
+def test_validate_warns_on_a_near_duplicate_direction(tmp_path: Path):
+    """A typo silently creates a one-note cluster that --direction never returns."""
+    write_note(tmp_path, VALID.replace("direction: d", "direction: kernel-fusion"))
+    write_note(tmp_path, VALID.replace("id: x-1", "id: x-2").replace("direction: d", "direction: kernel-fusion"), name="b.md")
+    write_note(tmp_path, VALID.replace("id: x-1", "id: x-3").replace("direction: d", "direction: kernel-fussion"), name="c.md")
+    finished = run(VALIDATE, str(tmp_path), "--skip-preregistration")
+    assert "kernel-fussion" in finished.stdout
+    assert finished.returncode == 0, "a suspected typo warns; it must not block"
+
+
+def test_validate_does_not_warn_on_a_genuinely_new_direction(tmp_path: Path):
+    write_note(tmp_path, VALID.replace("direction: d", "direction: kernel-fusion"))
+    write_note(tmp_path, VALID.replace("id: x-1", "id: x-2").replace("direction: d", "direction: kernel-fusion"), name="b.md")
+    write_note(tmp_path, VALID.replace("id: x-1", "id: x-3").replace("direction: d", "direction: numerical-stability"), name="c.md")
+    finished = run(VALIDATE, str(tmp_path), "--skip-preregistration")
+    assert "warning:" not in finished.stdout

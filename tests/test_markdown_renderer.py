@@ -57,3 +57,11 @@ def test_evaluated_slice_contains_only_declarations():
                 raise AssertionError(
                     f"top-level statement touching {offender} inside the evaluated slice: {stripped}"
                 )
+
+
+def test_static_assets_contain_no_control_bytes():
+    """A literal NUL makes git treat the file as binary, which silently kills
+    diffs and `git grep` on the largest source file in the project."""
+    for asset in (APP_JS, STYLES):
+        raw = asset.read_bytes()
+        assert b"\x00" not in raw, f"{asset.name} contains a literal NUL; use an escape"

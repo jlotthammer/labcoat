@@ -24,6 +24,7 @@ actually ran.
 from __future__ import annotations
 
 import argparse
+import difflib
 import subprocess
 import sys
 from pathlib import Path
@@ -138,6 +139,31 @@ def check_preregistration(note: _notes.Note, root: Path) -> list[str]:
     return []
 
 
+def suspect_directions(corpus: _notes.Corpus) -> list[str]:
+    """Warn when a lone direction closely resembles an established one.
+
+    `direction` is free text with a "reuse an existing one" convention that
+    nothing enforces, so a typo silently creates a one-note cluster that
+    `find.py --direction` will never return. Reported as a warning, not a
+    failure: a genuinely new line of inquiry also starts with one note.
+    """
+    counts: dict[str, int] = {}
+    for note in corpus.notes:
+        counts[note.direction] = counts.get(note.direction, 0) + 1
+    established = [d for d, n in counts.items() if n > 1]
+    warnings = []
+    for direction, count in sorted(counts.items()):
+        if count != 1 or not direction:
+            continue
+        close = difflib.get_close_matches(direction, established, n=1, cutoff=0.85)
+        if close:
+            warnings.append(
+                f"direction {direction!r} has one experiment and closely resembles "
+                f"{close[0]!r} ({counts[close[0]]} experiments) - typo, or a genuinely new direction?"
+            )
+    return warnings
+
+
 def modified_notes(root: Path) -> set[str] | None:
     """Notes changed in the working tree. Ownership follows worktree isolation."""
     try:
@@ -205,6 +231,10 @@ def main(argv: list[str] | None = None) -> int:
         if not args.skip_preregistration:
             found += check_preregistration(note, root)
         problems += [f"{note.relative}: {problem}" for problem in found]
+
+    # Warnings never change the exit code: the contract reserves 1 for invalid.
+    for warning in suspect_directions(corpus):
+        print(f"warning: {warning}")
 
     if problems:
         print(f"{len(problems)} problem(s) found:")

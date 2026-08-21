@@ -39,12 +39,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--text", help="Substring over id, headline, direction, tags, code refs and body")
     parser.add_argument("--children-of", metavar="ID", help="Experiments naming ID as a parent")
     parser.add_argument("--ids-only", action="store_true", help="Print ids alone, for scripting")
+    parser.add_argument(
+        "--list-directions",
+        action="store_true",
+        help="List existing directions with counts, so a new note can reuse one",
+    )
     args = parser.parse_args(argv)
 
     try:
         corpus = _notes.load(args.repository)
     except _notes.Unavailable as exc:
         return _notes.fail_unavailable(str(exc))
+
+    if args.list_directions:
+        # `direction` is free text with a reuse convention, so the only way to
+        # reuse reliably is to see what already exists.
+        counts: dict[str, int] = {}
+        for note in corpus.notes:
+            counts[note.direction] = counts.get(note.direction, 0) + 1
+        for direction, count in sorted(counts.items()):
+            print(f"{count:4}  {direction}")
+        print(f"\n{len(counts)} direction(s) across {len(corpus.notes)} experiments.")
+        return _notes.EXIT_OK
 
     hits = corpus.notes
     if args.children_of:
