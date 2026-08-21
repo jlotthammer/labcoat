@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import subprocess
 import sys
 from contextlib import asynccontextmanager
@@ -24,6 +25,29 @@ STATIC_DIR = Path(__file__).parent / "static"
 class AnnotationInput(BaseModel):
     body: str = Field(min_length=1)
     scope: str = ""
+
+
+# Definition forms across the languages Labcoat repositories actually contain.
+# Line numbers are deliberately not stored in notes because they drift, so the
+# symbol is resolved to a line at click time instead.
+_DEFINITION = (
+    r"^\s*(?:async\s+)?(?:def|class|fn|function|struct|enum|interface|type)\s+{name}\b",
+    r"^\s*(?:export\s+)?(?:const|let|var)\s+{name}\b",
+    r"^\s*{name}\s*\(\s*\)\s*\{{",
+)
+
+
+def find_symbol_line(path: Path, symbol: str) -> int | None:
+    """First line defining `symbol`, or None when it cannot be located."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    patterns = [re.compile(p.format(name=re.escape(symbol))) for p in _DEFINITION]
+    for number, line in enumerate(text.splitlines(), start=1):
+        if any(pattern.match(line) for pattern in patterns):
+            return number
+    return None
 
 
 def create_app(
@@ -160,7 +184,7 @@ def create_app(
         return {"url": f"{scheme}://file/{quote(str(candidate))}"}
 
     @app.post("/api/open-in-editor")
-    def open_in_editor(path: str, editor: str = "vscode"):
+    def open_in_editor(path: str, editor: str = "vscode", symbol: str | None = None):
         """Hand a repository path to the OS so the editor opens it.
 
         The frontend used to navigate to a vscode:// URL itself, which works in a
@@ -185,7 +209,14 @@ def create_app(
         if not candidate.exists():
             raise HTTPException(status_code=404, detail="Path not found")
 
-        url = f"{editor}://file/{quote(str(candidate))}"
+        target = quote(str(candidate))
+        if symbol and candidate.is_file():
+            line = find_symbol_line(candidate, symbol)
+            # Column 1 keeps the editor from guessing; a missing symbol falls
+            # back to opening the file rather than jumping somewhere wrong.
+            if line is not None:
+                target = f"{target}:{line}:1"
+        url = f"{editor}://file/{target}"
         opener = {"darwin": ["open"], "win32": ["cmd", "/c", "start", ""]}.get(
             sys.platform, ["xdg-open"]
         )

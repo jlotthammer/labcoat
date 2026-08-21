@@ -2,7 +2,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from labcoat.app import create_app
+from labcoat.app import create_app, find_symbol_line
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "examples" / "synthetic-repo"
@@ -63,3 +63,34 @@ def test_open_in_editor_rejects_a_uri():
 
 def test_open_in_editor_404s_for_a_missing_path():
     assert client().post("/api/open-in-editor", params={"path": "nope.py"}).status_code == 404
+
+
+def test_find_symbol_line_across_languages(tmp_path: Path):
+    """Notes store symbols, not lines, because lines drift -- so the line is
+    resolved at click time instead."""
+    cases = {
+        "a.py": ("def target(x):\n    pass\n", "target", 1),
+        "b.py": ("import os\n\n\nclass Target:\n    pass\n", "Target", 4),
+        "c.rs": ("use std::fmt;\n\nfn target() {}\n", "target", 3),
+        "d.js": ("const x = 1;\nfunction target() {}\n", "target", 2),
+        "e.js": ("export const target = () => {};\n", "target", 1),
+        "f.sh": ("#!/bin/sh\ntarget() {\n  :\n}\n", "target", 2),
+    }
+    for name, (body, symbol, expected) in cases.items():
+        path = tmp_path / name
+        path.write_text(body)
+        assert find_symbol_line(path, symbol) == expected, name
+
+
+def test_find_symbol_line_returns_none_when_absent(tmp_path: Path):
+    """Opening the file beats jumping to a wrong line."""
+    path = tmp_path / "a.py"
+    path.write_text("def other():\n    pass\n")
+    assert find_symbol_line(path, "target") is None
+
+
+def test_find_symbol_line_ignores_mere_mentions(tmp_path: Path):
+    """A call site or a comment is not a definition."""
+    path = tmp_path / "a.py"
+    path.write_text("# target is documented here\nresult = target(1)\ndef target():\n    pass\n")
+    assert find_symbol_line(path, "target") == 3
