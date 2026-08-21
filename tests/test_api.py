@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from labcoat.app import create_app
@@ -59,3 +61,30 @@ def test_serve_warns_when_bound_off_loopback(monkeypatch, capsys, tmp_path):
 
     cli.main(["serve", str(tmp_path)])
     assert "exposes this repository" not in capsys.readouterr().err
+
+
+def test_version_reports_the_running_source(capsys):
+    """importlib.metadata records the version at install time and never updates,
+    so it reports stale numbers for an editable install -- the one setup where the
+    code is live. A neighbouring pyproject wins."""
+    import tomllib
+
+    from labcoat import cli
+
+    root = Path(cli.__file__).resolve().parents[2]
+    expected = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
+    assert cli._version() == expected
+
+
+def test_parse_note_names_the_status_rename(tmp_path):
+    """A pre-rename note must not read as malformed; it is a version mismatch."""
+    from labcoat.parser import NoteParseError, parse_note
+
+    note = tmp_path / "x.md"
+    note.write_text(
+        "---\nschema_version: 1\nid: x-1\ndate: '2026-08-01'\nstate: COMPLETE\n"
+        "class: EXPLORATORY\ndomain: d\ndirection: d\nheadline: h\n"
+        "status: SUPPORTED\ndecision: NONE\nrepository:\n  branch: b\n---\n\n## Hypothesis\n\nh\n"
+    )
+    with pytest.raises(NoteParseError, match="renamed to `outcome:`"):
+        parse_note(note)

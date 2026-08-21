@@ -45,6 +45,20 @@ def parse_note(path: Path, repository_root: Path | None = None) -> ExperimentNot
     if "schema_version" not in metadata:
         raise NoteParseError(f"{path}: frontmatter missing schema_version")
 
+    # `status` was renamed to `outcome`. Pydantic drops unknown keys, so a note
+    # written before the rename would otherwise fail as "requires outcome",
+    # which reads as a malformed note rather than a version mismatch. The
+    # inverse skew -- a current note against an older labcoat -- produces
+    # "requires status" from that older validator, so name both directions.
+    if "status" in metadata and "outcome" not in metadata:
+        raise NoteParseError(
+            f"{path}: frontmatter uses `status:`, which was renamed to `outcome:`. "
+            "Either rename the field in this note, or you are reading current notes "
+            "with an older labcoat -- upgrade it (uv tool upgrade labcoat). "
+            "An older labcoat reports the mirror image of this as "
+            "'requires status'."
+        )
+
     # PyYAML resolves ISO dates to datetime.date; normalize the public model to strings.
     if hasattr(metadata.get("date"), "isoformat"):
         metadata["date"] = metadata["date"].isoformat()

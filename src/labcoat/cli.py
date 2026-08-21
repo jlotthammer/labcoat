@@ -12,8 +12,33 @@ from .app import create_app
 from .store import LabcoatStore, LabcoatValidationError
 
 
+def _version() -> str:
+    """Version of the code actually running.
+
+    A neighbouring pyproject.toml wins over installed metadata: for an editable
+    install the metadata records the version at install time and never updates,
+    so it reports stale numbers for the very setup where the code is live. A
+    wheel install has no pyproject beside it and falls through to metadata.
+    """
+    pyproject = Path(__file__).resolve().parents[2] / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            import tomllib
+
+            return tomllib.loads(pyproject.read_text())["project"]["version"]
+        except Exception:  # noqa: BLE001 - fall through to metadata
+            pass
+    try:
+        from importlib.metadata import version
+
+        return version("labcoat")
+    except Exception:  # noqa: BLE001
+        return "unknown"
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="labcoat")
+    parser.add_argument("-V", "--version", action="version", version=f"labcoat {_version()}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     validate = sub.add_parser("validate", help="Validate Labcoat notes and lineage")
