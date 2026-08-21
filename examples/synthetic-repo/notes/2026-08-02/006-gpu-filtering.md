@@ -6,7 +6,7 @@ state: COMPLETE
 class: CONFIRMATORY
 domain: kernel
 direction: gpu-filtering
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Confirmatory shape sweep preserves 24–35% fused-kernel speedups across all
   prespecified cases.

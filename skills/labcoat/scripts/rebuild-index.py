@@ -11,7 +11,7 @@ import argparse
 from pathlib import Path
 
 
-FIELDS = ("id", "date", "state", "class", "direction", "status", "decision", "headline")
+FIELDS = ("id", "date", "state", "class", "direction", "outcome", "decision", "headline")
 
 
 def strip_scalar(value: str) -> str:
@@ -61,7 +61,7 @@ def render_index(repository: Path) -> str:
                 data.get("state", ""),
                 data.get("class", ""),
                 data.get("direction", ""),
-                data.get("status", ""),
+                data.get("outcome", ""),
                 data.get("decision", ""),
                 data.get("headline", ""),
                 rel,
@@ -77,11 +77,11 @@ def render_index(repository: Path) -> str:
         "| ID | Date | State | Class | Direction | Outcome | Decision | Headline | Note |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
-    for date, exp_id, state, cls, direction, status, decision, headline, rel in rows:
+    for date, exp_id, state, cls, direction, outcome, decision, headline, rel in rows:
         headline = headline.replace("|", "\\|")
         out.append(
             f"| {exp_id} | {date} | {state} | {cls} | {direction} | "
-            f"{status} | {decision} | {headline} | [{rel}]({rel}) |"
+            f"{outcome} | {decision} | {headline} | [{rel}]({rel}) |"
         )
     out.append("")
     return "\n".join(out)

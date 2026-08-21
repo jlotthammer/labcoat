@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: numerics
 direction: numerical-stability
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Compensated accumulation reduces worst-case energy error 46x with a 2.3%
   CPU cost.

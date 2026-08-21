@@ -13,7 +13,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: algorithm
 direction: neighbor-search
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: \"Grid binning reduces candidate pairs.\"
 tags: [algorithm]
@@ -64,9 +64,9 @@ def test_parse_note_reads_frontmatter_and_body(tmp_path: Path):
 
 def test_parse_note_rejects_complete_note_without_outcome(tmp_path: Path):
     note_path = tmp_path / "bad.md"
-    note_path.write_text(VALID_NOTE.replace("status: SUPPORTED\n", ""))
+    note_path.write_text(VALID_NOTE.replace("outcome: SUPPORTED\n", ""))
 
-    with pytest.raises(NoteParseError, match="status"):
+    with pytest.raises(NoteParseError, match="outcome"):
         parse_note(note_path)
 
 

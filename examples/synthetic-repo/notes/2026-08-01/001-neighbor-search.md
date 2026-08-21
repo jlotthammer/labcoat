@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: algorithm
 direction: neighbor-search
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Baseline confirms quadratic candidate generation dominates runtime above
   N=50k.

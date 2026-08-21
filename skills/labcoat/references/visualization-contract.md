@@ -49,7 +49,7 @@ headline
 tags
 ```
 
-For `ACTIVE` notes, `status` and `decision` may be absent.
+For `ACTIVE` notes, `outcome` and `decision` may be absent.
 
 ## Minimum explicit graph edge
 

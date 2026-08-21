@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: kernel
 direction: gpu-filtering
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Profiling shows distance filtering now accounts for 46% of end-to-end time.
 tags:

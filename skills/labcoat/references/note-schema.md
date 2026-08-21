@@ -37,7 +37,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: kernel
 direction: attention-memory
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: "Fused kernel reduced p50 latency 31% without changing outputs."
 tags: [cuda, fusion, latency]
@@ -131,9 +131,9 @@ Exactly one:
 - `COMPLETE`
 - `ABANDONED`
 
-`ACTIVE` notes may omit `status` and `decision` while evidence is still being collected.
+`ACTIVE` notes may omit `outcome` and `decision` while evidence is still being collected.
 
-`COMPLETE` and `ABANDONED` notes must record both `status` and `decision`.
+`COMPLETE` and `ABANDONED` notes must record both `outcome` and `decision`.
 
 Use `ABANDONED` only when the experiment was deliberately stopped before normal completion. Explain why in the body and preserve any evidence learned.
 
@@ -182,7 +182,7 @@ Reuse an existing direction when the work belongs to the same question family. C
 
 `direction` is canonical human organization. Labcoat may infer semantic clusters, but inferred clusters must remain visibly distinct from causal lineage.
 
-### `status`
+### `outcome`
 
 Outcome. Exactly one:
 

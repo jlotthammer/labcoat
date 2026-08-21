@@ -133,7 +133,7 @@ State what prevents a stronger conclusion.
 
 While active, leave this section unresolved.
 
-When finishing, set frontmatter `state` to `COMPLETE` or `ABANDONED`, add `status`, and explain:
+When finishing, set frontmatter `state` to `COMPLETE` or `ABANDONED`, add `outcome`, and explain:
 
 `SUPPORTED`, `REJECTED`, `INCONCLUSIVE`, or `BLOCKED`.
 

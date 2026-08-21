@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: compiler
 direction: simd-scan
-status: BLOCKED
+outcome: BLOCKED
 decision: REVERT
 headline: Compiler auto-vectorization remains blocked by a loop-carried dependency.
 tags:

@@ -6,7 +6,7 @@ state: COMPLETE
 class: REPRODUCTION
 domain: reproduction
 direction: paper-benchmark-reproduction
-status: INCONCLUSIVE
+outcome: INCONCLUSIVE
 decision: PARTIAL
 headline: The rebuilt pipeline matches correctness but reaches 92% of the paper's
   reported throughput.

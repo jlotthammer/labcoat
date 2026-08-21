@@ -58,7 +58,7 @@ A strict parser that converts one Labcoat note into an `ExperimentNote` while pr
 1. Parse YAML frontmatter delimited by `---`.
 2. Normalize YAML-native ISO date objects to strings.
 3. Validate Labcoat lifecycle, class, outcome, decision, lineage relation, code-ref role, and metric-direction vocabularies.
-4. Require `status` and `decision` for `COMPLETE` and `ABANDONED` notes while allowing them to remain unset for `ACTIVE` notes.
+4. Require `outcome` and `decision` for `COMPLETE` and `ABANDONED` notes while allowing them to remain unset for `ACTIVE` notes.
 5. Preserve `note_path`, full body, and `##` sections.
 6. Fail with note-specific validation messages rather than silently skipping malformed notes.
 

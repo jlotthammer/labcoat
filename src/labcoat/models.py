@@ -25,7 +25,7 @@ EXECUTED_EVIDENCE_KINDS = frozenset(
 
 ExperimentClass = Literal["EXPLORATORY", "CONFIRMATORY", "REPRODUCTION"]
 ExperimentState = Literal["ACTIVE", "COMPLETE", "ABANDONED"]
-ExperimentStatus = Literal["SUPPORTED", "REJECTED", "INCONCLUSIVE", "BLOCKED"]
+ExperimentOutcome = Literal["SUPPORTED", "REJECTED", "INCONCLUSIVE", "BLOCKED"]
 RepositoryDecision = Literal["KEEP", "REVERT", "PARTIAL", "NONE"]
 ParentRelation = Literal[
     "motivated-by",
@@ -112,7 +112,7 @@ class ExperimentNote(BaseModel):
     experiment_class: ExperimentClass = Field(alias="class")
     domain: str
     direction: str
-    status: ExperimentStatus | None = None
+    outcome: ExperimentOutcome | None = None
     decision: RepositoryDecision | None = None
     headline: str
     tags: list[str] = Field(default_factory=list)
@@ -129,8 +129,8 @@ class ExperimentNote(BaseModel):
     @model_validator(mode="after")
     def completed_notes_have_outcome(self) -> "ExperimentNote":
         if self.state in {"COMPLETE", "ABANDONED"}:
-            if self.status is None:
-                raise ValueError(f"{self.state} experiment requires status")
+            if self.outcome is None:
+                raise ValueError(f"{self.state} experiment requires outcome")
             if self.decision is None:
                 raise ValueError(f"{self.state} experiment requires decision")
             # A repository disposition asserts code changes; those must be reconstructible.
@@ -164,7 +164,7 @@ class FileHistoryItem(BaseModel):
     date: str
     role: str
     symbol: str | None
-    status: ExperimentStatus | None
+    outcome: ExperimentOutcome | None
     decision: RepositoryDecision | None
     headline: str
 
@@ -176,7 +176,7 @@ class GraphNode(BaseModel):
     experiment_class: ExperimentClass
     domain: str
     direction: str
-    status: ExperimentStatus | None
+    outcome: ExperimentOutcome | None
     decision: RepositoryDecision | None
     headline: str
     tags: list[str]

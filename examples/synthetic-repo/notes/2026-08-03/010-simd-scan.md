@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: algorithm
 direction: simd-scan
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Two-phase SIMD scan resolves the compiler block and improves throughput
   1.8x with exact parity.
