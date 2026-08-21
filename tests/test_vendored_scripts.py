@@ -321,3 +321,35 @@ def test_hook_does_not_shell_out_to_the_labcoat_cli():
     assert '"annotations"' not in source, "hook must not invoke the CLI's annotations command"
     assert "LABCOAT_BIN" not in source, "no CLI to select any more"
     assert "_notes.read_annotations" in source
+
+
+# --- release consistency ------------------------------------------------------
+
+
+VERSION_SOURCES = {
+    ".claude-plugin/plugin.json": r'"version":\s*"([^"]+)"',
+    ".codex-plugin/plugin.json": r'"version":\s*"([^"]+)"',
+    "desktop/src-tauri/Cargo.toml": r'^version\s*=\s*"([^"]+)"',
+    "desktop/src-tauri/tauri.conf.json": r'"version":\s*"([^"]+)"',
+    "pyproject.toml": r'^version\s*=\s*"([^"]+)"',
+    "src/labcoat/app.py": r'version="([^"]+)"',
+}
+
+
+def test_every_version_string_agrees():
+    """Versions are kept in lockstep on purpose: the desktop app bundles the
+    Python package and the plugin ships the skill documenting both, so they share
+    code and release together. Lockstep was a habit maintained by hand across six
+    files; this makes it an invariant.
+    """
+    import re
+
+    found = {}
+    for relative, pattern in VERSION_SOURCES.items():
+        text = (ROOT / relative).read_text()
+        match = re.search(pattern, text, re.MULTILINE)
+        assert match, f"no version found in {relative}"
+        found[relative] = match.group(1)
+
+    distinct = set(found.values())
+    assert len(distinct) == 1, f"version strings disagree: {found}"

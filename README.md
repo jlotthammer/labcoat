@@ -246,6 +246,30 @@ Change the active experiment to a valid completed result or add a new valid chil
 labcoat export /path/to/repository -o labcoat.json
 ```
 
+## Releasing
+
+Installs resolve the marketplace entry's pinned tag, not the default branch, so
+pushing to `main` does not ship anything. That is deliberate: an unpinned entry
+means a half-finished push reaches every user, which is a worse failure than a
+forgotten release.
+
+```bash
+# 1. bump every version string together (a test enforces they agree)
+#    .claude-plugin/plugin.json  .codex-plugin/plugin.json  pyproject.toml
+#    desktop/src-tauri/Cargo.toml  desktop/src-tauri/tauri.conf.json  src/labcoat/app.py
+# 2. commit, then tag and push the tag
+claude plugin tag --push          # validates plugin.json against the marketplace entry
+# 3. point the marketplace at the new tag and push that repo
+#    jlotthammer/skills → .claude-plugin/marketplace.json:
+#      "source": { "source": "github", "repo": "jlotthammer/labcoat", "ref": "labcoat--vX.Y.Z" }
+#      "version": "X.Y.Z"
+```
+
+Versions are kept in lockstep across all six files rather than tracked per
+artifact: the desktop app bundles the Python package and the plugin ships the
+skill that documents both, so they share code and release together. A no-op bump
+on an unaffected artifact is cheaper than a way to ship a mismatch.
+
 ## Development
 
 ```bash
