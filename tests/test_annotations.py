@@ -223,14 +223,24 @@ def load_hook():
     return module
 
 
-def test_hook_prefers_explicit_binary_over_path(monkeypatch, tmp_path: Path):
-    hook = load_hook()
-    monkeypatch.setenv("LABCOAT_BIN", str(tmp_path / "absent"))
-    assert hook.find_executable() is None, "a missing override must not fall back to PATH"
-    real = tmp_path / "labcoat"
-    real.write_text("#!/bin/sh\n")
-    monkeypatch.setenv("LABCOAT_BIN", str(real))
-    assert hook.find_executable() == str(real)
+def test_hook_needs_no_labcoat_cli(repo: Path, tmp_path: Path):
+    """Annotations are read by the vendored sibling module.
+
+    The hook used to shell out to `labcoat annotations`, which the plugin does
+    not install -- and which resolved to whatever `labcoat` was first on PATH,
+    including a dangling console script from an uninstalled package.
+    """
+    A.append_annotation(repo, EXPERIMENT, "try k=17", scope="protocol")
+    finished = subprocess.run(
+        [sys.executable, str(HOOK), "--mode", "inject"],
+        capture_output=True,
+        text=True,
+        # No labcoat, no uv: PATH deliberately minimal.
+        env={"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin",
+             "CLAUDE_PROJECT_DIR": str(repo), "PYTHONPATH": str(ROOT / "src")},
+    )
+    assert finished.returncode == 0
+    assert "try k=17" in finished.stdout
 
 
 def test_hook_body_comes_from_the_cli_renderer(repo: Path, tmp_path: Path):
@@ -301,15 +311,17 @@ def test_hook_inject_puts_annotations_in_context(repo: Path, tmp_path: Path):
     assert "precedence" in finished.stdout
 
 
-def test_hook_reports_loudly_when_the_cli_is_unusable(repo: Path, tmp_path: Path):
-    broken = tmp_path / "broken"
-    broken.write_text("#!/bin/sh\nexit 3\n")
-    broken.chmod(0o755)
-    A.append_annotation(repo, EXPERIMENT, "guidance")
-
-    finished = run_hook("gate", repo, broken)
-    # Fails open so a broken check cannot wedge the session, but the notice goes
-    # to stdout, which is what reaches the agent's context.
+def test_hook_reports_loudly_when_validation_cannot_run(repo: Path, tmp_path: Path):
+    """Fails open so a broken check cannot wedge a session, but says so on stdout,
+    which is what reaches the agent's context."""
+    finished = subprocess.run(
+        [sys.executable, str(HOOK), "--mode", "gate"],
+        capture_output=True,
+        text=True,
+        # No uv and no PyYAML, so the validator genuinely cannot run.
+        env={"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin",
+             "CLAUDE_PROJECT_DIR": str(repo)},
+    )
     assert finished.returncode == 0
     assert "UNAVAILABLE" in finished.stdout
 

@@ -221,11 +221,10 @@ published copy. In that case add the following and note that it will run
 }
 ```
 
-Set `LABCOAT_BIN` to the CLI you want the hook to use. This matters more than it
-looks: an activated virtualenv containing an older Labcoat shadows a newer
-user-level install, and an older CLI cannot answer the query at all. The hook
-reports that case loudly rather than silently reporting "no annotations" — a
-check that fails quietly is worse than one that fails.
+The hook needs no `labcoat` install: annotations are read by the vendored
+module beside it. Note validation needs either `uv` (which resolves its one
+dependency automatically) or PyYAML, and says so loudly on stdout if neither
+is present rather than silently reporting no problems.
 
 ## Live demo
 

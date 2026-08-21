@@ -16,8 +16,9 @@ Install `inject` on `SessionStart` and `UserPromptSubmit`, and `gate` on `Stop`.
 written mid-run land at the next turn boundary.
 
 Stdlib only, and it never talks to the HTTP API -- the guarantee has to hold with
-the Labcoat app closed. It shells out to `labcoat annotations` so the record
-format has exactly one implementation.
+the Labcoat app closed. Annotations are read by the vendored
+sibling module rather than an installed CLI, so the hook works wherever the
+plugin is installed.
 """
 
 from __future__ import annotations
@@ -29,8 +30,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import _notes  # noqa: E402  vendored sibling, never the installed application
+
 BANNER = "LABCOAT HUMAN ANNOTATIONS - outstanding"
-UNAVAILABLE = "LABCOAT ANNOTATION CHECK UNAVAILABLE"
+UNAVAILABLE = "LABCOAT CHECK UNAVAILABLE"
 
 
 def repository_root() -> Path:
@@ -38,77 +43,51 @@ def repository_root() -> Path:
     return Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
 
 
-def find_executable() -> str | None:
-    """Locate a labcoat CLI.
-
-    LABCOAT_BIN wins, because PATH resolution is genuinely ambiguous: an active
-    virtualenv holding an older labcoat shadows a newer user-level install, and
-    an older CLI cannot answer this query at all.
-    """
-    override = os.environ.get("LABCOAT_BIN")
-    if override:
-        return override if Path(override).is_file() else None
-    return shutil.which("labcoat")
+def describe(entries: list[dict]) -> str:
+    lines: list[str] = []
+    for entry in entries:
+        lines.append(f"Experiment {entry['experiment_id']}:")
+        for annotation in entry.get("open", []):
+            scope = f" [{annotation['scope']}]" if annotation.get("scope") else ""
+            lines.append(f"  ({annotation.get('id')}){scope} {annotation.get('body', '')}")
+        for bad in entry.get("malformed", []):
+            lines.append(f"  ! UNREADABLE {bad['path']} line {bad['line']}: {bad['reason']}")
+    return "\n".join(lines)
 
 
 def query(root: Path) -> tuple[str | None, str]:
     """Return (rendered outstanding text, problem). Exactly one is meaningful.
 
-    Uses the CLI's own text rendering rather than re-deriving it from JSON, so
-    there is one renderer for outstanding guidance instead of two that can drift.
-    Exit status carries the answer: 0 nothing outstanding, 1 something is, and
-    anything else means the query itself failed.
+    Reads the annotation files directly through the vendored reader. It used to
+    shell out to `labcoat annotations`, which meant the hook depended on an
+    application install the plugin does not provide -- and picked whatever
+    `labcoat` happened to be first on PATH, including a dangling console script
+    left behind by an uninstalled package.
     """
-    executable = find_executable()
-    if executable is None:
-        return None, (
-            "no labcoat executable found (checked LABCOAT_BIN, then PATH); "
-            "set LABCOAT_BIN to the CLI you want the hook to use"
-        )
     try:
-        finished = subprocess.run(
-            [executable, "annotations", str(root), "--format", "text", "--open"],
-            capture_output=True,
-            text=True,
-            timeout=20,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        return None, f"could not run `labcoat annotations`: {exc}"
-
-    detail = (finished.stderr or finished.stdout or "").strip()
-    if finished.returncode == 0:
-        return "", ""
-    if finished.returncode == 1:
-        body = finished.stdout.strip()
-        if body:
-            return body, ""
-        # Exit 1 with nothing to show is not the blocking signal; something else
-        # went wrong and reporting "no annotations" would be a silent loss.
-        return None, f"`labcoat annotations` reported outstanding work but printed nothing: {detail}"
-    if "invalid choice: 'annotations'" in detail:
-        return None, (
-            f"{executable} is too old to report annotations; set LABCOAT_BIN to a "
-            "current install (an active virtualenv often shadows the newer one)"
-        )
-    return None, f"`labcoat annotations` failed: {detail or finished.returncode}"
+        entries = _notes.read_annotations(root)
+    except Exception as exc:  # noqa: BLE001 - a hook must not raise into the harness
+        return None, f"could not read annotations: {exc}"
+    return describe(entries) if entries else "", ""
 
 
 def validate_notes(root: Path) -> tuple[int, str]:
     """Run the vendored validator on notes this worker owns.
 
     Ownership follows worktree isolation, which the orchestration model already
-    guarantees: whatever ACTIVE notes are modified in this working tree are ours.
+    guarantees: whatever notes are modified in this working tree are ours.
 
     Honours the scripts' exit-code contract -- 0 valid, 1 invalid, 2 unrunnable --
     so an unrunnable check warns instead of blocking, while an actually invalid
-    note blocks.
+    note blocks. Prefers `uv run`, which resolves the validator's one dependency
+    automatically; falls back to the current interpreter, which works when PyYAML
+    is already present.
     """
     script = Path(__file__).resolve().parent / "validate.py"
     if not script.is_file():
         return 2, f"validator not found at {script}"
-    runner = [shutil.which("uv"), "run", "--quiet", str(script)] if shutil.which("uv") else [
-        sys.executable, str(script)
-    ]
+    uv = shutil.which("uv")
+    runner = [uv, "run", "--quiet", str(script)] if uv else [sys.executable, str(script)]
     try:
         finished = subprocess.run(
             [*runner, str(root), "--active-only"],
@@ -126,8 +105,8 @@ def unavailable_notice(problem: str) -> str:
     # broken check is visible instead of silently losing the guarantee.
     return (
         f"{UNAVAILABLE}: {problem}.\n"
-        "Human annotations could not be checked, so absence of annotations is not "
-        "meaningful right now. Report this to the user."
+        "A check could not run, so its silence is not evidence of anything. "
+        "Report this to the user."
     )
 
 
