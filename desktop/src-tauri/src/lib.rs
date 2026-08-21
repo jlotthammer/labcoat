@@ -11,13 +11,31 @@ use backend::{start_backend, BackendProcess};
 use recent::{normalize_recents, RecentRepository, RecentRepositoryView};
 use serde::Serialize;
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
     AppHandle, Manager, State, Url, WebviewWindow,
 };
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_store::StoreExt;
 
 const RECENTS_KEY: &str = "recent_repositories";
+const CLEAR_RECENTS_MENU_ID: &str = "clear_recents";
+const SETTINGS_STORE: &str = "settings.json";
+
+/// Menu-backed preferences. The Tauri store owns them because two of them are
+/// needed before any backend exists, so the backend cannot be the source of
+/// truth. Values reach the UI by being passed to the backend at spawn.
+const EDITOR_KEY: &str = "editor";
+const THEME_KEY: &str = "theme";
+const REOPEN_KEY: &str = "reopen_last_repository";
+const RELOAD_KEY: &str = "reload_profile";
+
+const EDITORS: [(&str, &str); 2] = [("vscode", "Visual Studio Code"), ("cursor", "Cursor")];
+const THEMES: [(&str, &str); 3] = [("system", "Match System"), ("light", "Light"), ("dark", "Dark")];
+const RELOAD_PROFILES: [(&str, &str); 3] = [
+    ("responsive", "Responsive"),
+    ("balanced", "Balanced"),
+    ("network", "Network-friendly"),
+];
 const RECENTS_CAPACITY: usize = 10;
 const OPEN_MENU_ID: &str = "open_repository";
 const CLOSE_MENU_ID: &str = "close_repository";
@@ -87,6 +105,53 @@ fn now_unix_ms() -> u64 {
         .as_millis()
         .try_into()
         .unwrap_or(u64::MAX)
+}
+
+pub fn setting(app: &AppHandle, key: &str, fallback: &str) -> String {
+    app.store(SETTINGS_STORE)
+        .ok()
+        .and_then(|store| store.get(key))
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_else(|| fallback.to_owned())
+}
+
+pub fn setting_bool(app: &AppHandle, key: &str, fallback: bool) -> bool {
+    app.store(SETTINGS_STORE)
+        .ok()
+        .and_then(|store| store.get(key))
+        .and_then(|value| value.as_bool())
+        .unwrap_or(fallback)
+}
+
+fn write_setting(app: &AppHandle, key: &str, value: serde_json::Value) {
+    match app.store(SETTINGS_STORE) {
+        Ok(store) => {
+            store.set(key, value);
+            if let Err(error) = store.save() {
+                eprintln!("could not persist {key}: {error}");
+            }
+        }
+        Err(error) => eprintln!("could not open settings store: {error}"),
+    }
+}
+
+fn clear_recents_impl(app: &AppHandle) -> Result<(), String> {
+    let store = app.store(SETTINGS_STORE).map_err(|error| error.to_string())?;
+    store.set(RECENTS_KEY, serde_json::Value::Array(Vec::new()));
+    store.save().map_err(|error| error.to_string())
+}
+
+fn forget_recent(app: &AppHandle, path: &str) -> Result<(), String> {
+    let remaining: Vec<RecentRepository> = load_recents(app)
+        .into_iter()
+        .filter(|entry| entry.path != path)
+        .collect();
+    let store = app.store(SETTINGS_STORE).map_err(|error| error.to_string())?;
+    store.set(
+        RECENTS_KEY,
+        serde_json::to_value(remaining).map_err(|error| error.to_string())?,
+    );
+    store.save().map_err(|error| error.to_string())
 }
 
 fn load_recents(app: &AppHandle) -> Vec<RecentRepository> {
@@ -205,7 +270,19 @@ async fn open_repository_impl(
         }
     };
 
-    let parsed_url = match Url::parse(&ready.url) {
+    // Editor and appearance only affect the served UI, and the main window runs
+    // on the backend's origin where Tauri IPC is unavailable. Passing them as
+    // query parameters on the URL we already navigate to avoids threading them
+    // through create_app and every backend call site.
+    let ready_url = {
+        let editor = setting(app, EDITOR_KEY, "vscode");
+        let theme = setting(app, THEME_KEY, "system");
+        match Url::parse_with_params(&ready.url, &[("editor", editor.as_str()), ("theme", theme.as_str())]) {
+            Ok(url) => url.to_string(),
+            Err(_) => ready.url.clone(),
+        }
+    };
+    let parsed_url = match Url::parse(&ready_url) {
         Ok(value) => value,
         Err(error) => {
             let message = format!("Backend returned an invalid local URL: {error}");
@@ -333,6 +410,57 @@ async fn choose_and_open(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+fn radio_group(
+    app: &AppHandle,
+    prefix: &str,
+    options: &[(&str, &str)],
+    current: &str,
+) -> tauri::Result<Vec<CheckMenuItem<tauri::Wry>>> {
+    options
+        .iter()
+        .map(|(value, label)| {
+            CheckMenuItem::with_id(
+                app,
+                format!("{prefix}:{value}"),
+                *label,
+                true,
+                *value == current,
+                None::<&str>,
+            )
+        })
+        .collect()
+}
+
+fn refresh_menu(app: &AppHandle) {
+    match build_menu(app) {
+        Ok(menu) => {
+            if let Err(error) = app.set_menu(menu) {
+                eprintln!("could not refresh the Labcoat menu: {error}");
+            }
+        }
+        Err(error) => eprintln!("could not rebuild the Labcoat menu: {error}"),
+    }
+}
+
+#[tauri::command]
+fn forget_repository(
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+    path: String,
+) -> Result<DesktopSnapshot, String> {
+    forget_recent(&app, &path)?;
+    Ok(desktop_state(app, state))
+}
+
+#[tauri::command]
+fn clear_recent_repositories(
+    app: AppHandle,
+    state: State<'_, DesktopState>,
+) -> Result<DesktopSnapshot, String> {
+    clear_recents_impl(&app)?;
+    Ok(desktop_state(app, state))
+}
+
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(
         app,
@@ -341,17 +469,119 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         true,
         Some("CmdOrCtrl+O"),
     )?;
-    let close = MenuItem::with_id(
+    let close = MenuItem::with_id(app, CLOSE_MENU_ID, "Close Repository", true, None::<&str>)?;
+    let clear_recents = MenuItem::with_id(
         app,
-        CLOSE_MENU_ID,
-        "Close Repository",
+        CLEAR_RECENTS_MENU_ID,
+        "Clear Recent Repositories",
         true,
         None::<&str>,
     )?;
-    let separator = PredefinedMenuItem::separator(app)?;
-    let quit = PredefinedMenuItem::quit(app, None)?;
-    let file = Submenu::with_items(app, "File", true, &[&open, &close, &separator, &quit])?;
-    Menu::with_items(app, &[&file])
+
+    // macOS puts the application menu first; without it there is no About or
+    // Hide, and without an Edit menu the webview gets no Cmd+C/V at all.
+    let app_menu = Submenu::with_items(
+        app,
+        "Labcoat",
+        true,
+        &[
+            &PredefinedMenuItem::about(app, None, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::hide(app, None)?,
+            &PredefinedMenuItem::hide_others(app, None)?,
+            &PredefinedMenuItem::show_all(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::quit(app, None)?,
+        ],
+    )?;
+
+    let file = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[
+            &open,
+            &close,
+            &PredefinedMenuItem::separator(app)?,
+            &clear_recents,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::close_window(app, None)?,
+        ],
+    )?;
+
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, None)?,
+            &PredefinedMenuItem::redo(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, None)?,
+            &PredefinedMenuItem::copy(app, None)?,
+            &PredefinedMenuItem::paste(app, None)?,
+            &PredefinedMenuItem::select_all(app, None)?,
+        ],
+    )?;
+
+    let editors = radio_group(app, EDITOR_KEY, &EDITORS, &setting(app, EDITOR_KEY, "vscode"))?;
+    let themes = radio_group(app, THEME_KEY, &THEMES, &setting(app, THEME_KEY, "system"))?;
+    let reloads = radio_group(
+        app,
+        RELOAD_KEY,
+        &RELOAD_PROFILES,
+        &setting(app, RELOAD_KEY, "balanced"),
+    )?;
+    let reopen = CheckMenuItem::with_id(
+        app,
+        REOPEN_KEY,
+        "Reopen Last Repository on Launch",
+        true,
+        setting_bool(app, REOPEN_KEY, false),
+        None::<&str>,
+    )?;
+
+    let editor_menu = Submenu::with_items(
+        app,
+        "Open Code In",
+        true,
+        &editors.iter().map(|item| item as &dyn tauri::menu::IsMenuItem<tauri::Wry>).collect::<Vec<_>>(),
+    )?;
+    let theme_menu = Submenu::with_items(
+        app,
+        "Appearance",
+        true,
+        &themes.iter().map(|item| item as &dyn tauri::menu::IsMenuItem<tauri::Wry>).collect::<Vec<_>>(),
+    )?;
+    let reload_menu = Submenu::with_items(
+        app,
+        "Live Reload",
+        true,
+        &reloads.iter().map(|item| item as &dyn tauri::menu::IsMenuItem<tauri::Wry>).collect::<Vec<_>>(),
+    )?;
+
+    // Appearance and editor choice reach the UI through the backend's spawn
+    // arguments, so they take effect the next time a repository is opened.
+    let settings = Submenu::with_items(
+        app,
+        "Settings",
+        true,
+        &[&editor_menu, &theme_menu, &reload_menu, &PredefinedMenuItem::separator(app)?, &reopen],
+    )?;
+
+    let view = Submenu::with_items(
+        app,
+        "Window",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::fullscreen(app, None)?,
+        ],
+    )?;
+
+    Menu::with_items(app, &[&app_menu, &file, &edit, &settings, &view])
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -383,7 +613,26 @@ pub fn run() {
                     }
                 });
             }
-            _ => {}
+            CLEAR_RECENTS_MENU_ID => {
+                if let Err(error) = clear_recents_impl(app) {
+                    eprintln!("could not clear recent repositories: {error}");
+                }
+            }
+            REOPEN_KEY => {
+                let next = !setting_bool(app, REOPEN_KEY, false);
+                write_setting(app, REOPEN_KEY, serde_json::Value::Bool(next));
+                refresh_menu(app);
+            }
+            other => {
+                // Radio groups are encoded as "<key>:<value>" so one arm serves
+                // every preference group instead of one arm per option.
+                if let Some((key, value)) = other.split_once(':') {
+                    if [EDITOR_KEY, THEME_KEY, RELOAD_KEY].contains(&key) {
+                        write_setting(app, key, serde_json::Value::String(value.to_owned()));
+                        refresh_menu(app);
+                    }
+                }
+            }
         })
         .setup(|app| {
             let window = app
@@ -403,7 +652,9 @@ pub fn run() {
             prepare_backend,
             choose_repository,
             open_repository,
-            show_launcher
+            show_launcher,
+            forget_repository,
+            clear_recent_repositories
         ])
         .run(tauri::generate_context!())
         .expect("error while running Labcoat desktop application");

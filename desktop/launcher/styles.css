@@ -250,3 +250,12 @@ h2 {
   h1 { font-size: 29px; }
   .open-panel { padding: 18px; }
 }
+
+.recent-row-wrap { display: flex; align-items: stretch; gap: 6px; }
+.recent-row-wrap .recent-row { flex: 1; min-width: 0; }
+.repo-forget { flex: 0 0 auto; width: 34px; border: 1px solid var(--border, #d7d2c8); border-radius: 10px; background: transparent; color: var(--muted, #6c6b65); font-size: 16px; line-height: 1; cursor: pointer; }
+.repo-forget:hover:not(:disabled) { border-color: var(--rejected, #9a4b42); color: var(--rejected, #9a4b42); }
+.repo-forget:disabled { opacity: .35; cursor: default; }
+.section-heading .clear-all { margin-left: auto; border: 1px solid var(--border, #d7d2c8); border-radius: 999px; background: transparent; color: var(--muted, #6c6b65); font-size: 12px; padding: 3px 10px; cursor: pointer; }
+.section-heading .clear-all:hover:not(:disabled) { border-color: var(--rejected, #9a4b42); color: var(--rejected, #9a4b42); }
+.section-heading .clear-all:disabled { opacity: .35; cursor: default; }

@@ -290,3 +290,24 @@ button.artifact-ref { width: 100%; font: inherit; text-align: left; cursor: poin
 .live-status.error .live-dot { background: var(--rejected); }
 .live-status.reconnecting .live-dot { background: var(--inconclusive); }
 @media (max-width: 700px) { .topbar-right { align-items: flex-start; justify-content: flex-start; } }
+
+/* Explicit appearance override from the desktop Settings menu. Declared last so
+   it wins over the prefers-color-scheme block above. */
+:root[data-theme="light"] {
+  --bg: #f5f3ee; --panel: #fbfaf7; --panel-2: #f0ede6; --panel-3: #e9e5dc;
+  --text: #20211f; --muted: #6c6b65; --border: #d7d2c8;
+  --accent: #2f6556; --accent-soft: rgba(47, 101, 86, .11);
+  --supported: #2f6556; --rejected: #9a4b42; --inconclusive: #8b6a2f;
+  --blocked: #665c76; --active: #336a88; --hover-accent: #e0a83a;
+  --edge: #aaa49a; --shadow: 0 10px 24px rgba(50, 45, 35, .08);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #171816; --panel: #1e201d; --panel-2: #262823; --panel-3: #30322c;
+  --text: #efeee9; --muted: #a7a59c; --border: #3a3b35;
+  --accent: #72b7a0; --accent-soft: rgba(114, 183, 160, .12);
+  --supported: #72b7a0; --rejected: #d27b70; --inconclusive: #d0aa65;
+  --blocked: #a99bbc; --active: #76b5d2; --hover-accent: #e0a83a;
+  --edge: #55564f; --shadow: none;
+  color-scheme: dark;
+}

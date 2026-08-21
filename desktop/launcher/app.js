@@ -4,6 +4,7 @@
   const recentList = document.getElementById("recent-list");
   const recentCount = document.getElementById("recent-count");
   const empty = document.getElementById("no-recents");
+  const clearAll = document.getElementById("clear-recents");
   const status = document.getElementById("status");
   const errorBox = document.getElementById("error");
 
@@ -99,9 +100,45 @@
       if (repository.available) {
         button.addEventListener("click", () => openPath(repository.path, repository.name));
       }
-      recentList.append(button);
+
+      const forget = document.createElement("button");
+      forget.type = "button";
+      forget.className = "repo-forget";
+      forget.title = `Remove ${repository.name} from recents`;
+      forget.setAttribute("aria-label", `Remove ${repository.name} from recents`);
+      forget.textContent = "×";
+      forget.disabled = busy;
+      forget.addEventListener("click", async () => {
+        clearError();
+        try {
+          const state = await invoke("forget_repository", { path: repository.path });
+          renderRecents(state.recent_repositories || []);
+        } catch (problem) {
+          showError(String(problem));
+        }
+      });
+
+      // Row and remove control are siblings: a <button> inside a <button> is
+      // invalid markup and the inner click would never fire.
+      const row = document.createElement("div");
+      row.className = "recent-row-wrap";
+      row.append(button, forget);
+      recentList.append(row);
     });
+
+    clearAll.hidden = repositories.length === 0;
+    clearAll.disabled = busy;
   }
+
+  clearAll.addEventListener("click", async () => {
+    clearError();
+    try {
+      const state = await invoke("clear_recent_repositories");
+      renderRecents(state.recent_repositories || []);
+    } catch (problem) {
+      showError(String(problem));
+    }
+  });
 
   async function initialize() {
     clearError();
