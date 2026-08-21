@@ -478,6 +478,13 @@ Do not force qualitative evidence into fake numbers.
 ```markdown
 # Experiment NNN — Short title
 
+## Prior work considered
+
+The search queries run and the ids returned, or "none found". Kept as body prose
+rather than frontmatter deliberately: an agent that skipped the search can write
+a plausible field just as easily, so this buys diagnosis of honest misses, not
+enforcement.
+
 ## Hypothesis
 
 A falsifiable claim or explicit question.
