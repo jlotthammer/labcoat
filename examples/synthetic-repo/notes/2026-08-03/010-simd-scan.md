@@ -45,6 +45,10 @@ summary_metrics:
 ---
 # Experiment 010 — Two-phase SIMD scan resolves the compiler block and improves throughput 1
 
+## Prior work considered
+
+`find.py --direction simd-scan` and `find.py --children-of 2026-08-03-009` surfaced `2026-08-03-009`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 Separating mask generation from prefix placement removes the dependency and enables SIMD speedup.

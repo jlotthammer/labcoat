@@ -44,6 +44,10 @@ summary_metrics:
 ---
 # Experiment 004 — Profiling shows distance filtering now accounts for 46% of end-to-end time
 
+## Prior work considered
+
+`find.py --direction gpu-filtering` and `find.py --children-of 2026-08-01-002` surfaced `2026-08-01-002`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 The optimized CPU path shifts the bottleneck to GPU distance filtering.

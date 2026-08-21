@@ -35,6 +35,10 @@ summary_metrics: []
 ---
 # Experiment 013 — Cross-architecture validation
 
+## Prior work considered
+
+`find.py --direction cross-architecture-portability` and `find.py --children-of 2026-08-03-012` surfaced `2026-08-03-012`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 The retained fused-kernel and integrated performance gains generalize to a second GPU architecture.

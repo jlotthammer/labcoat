@@ -112,7 +112,7 @@ def test_new_note_appears_live_as_new_lineage_node(tmp_path):
 
     app = create_app(root, poll_interval=0.03, reload_debounce=0.01)
     with TestClient(app) as client:
-        assert len(client.get("/api/graph").json()["nodes"]) == 13
+        assert len(client.get("/api/graph").json()["nodes"]) == 14
 
         new_note.write_text(
             """---
@@ -168,7 +168,7 @@ Keep the direction active until the matrix completes.
         graph = wait_for(
             lambda: (
                 payload
-                if len((payload := client.get("/api/graph").json())["nodes"]) == 14
+                if len((payload := client.get("/api/graph").json())["nodes"]) == 15
                 else None
             )
         )

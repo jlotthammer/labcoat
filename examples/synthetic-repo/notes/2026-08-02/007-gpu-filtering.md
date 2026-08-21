@@ -53,6 +53,10 @@ summary_metrics:
 ---
 # Experiment 007 — FP16 filtering is 18% faster but violates boundary-case correctness tolerances
 
+## Prior work considered
+
+`find.py --direction gpu-filtering` and `find.py --children-of 2026-08-02-006` surfaced `2026-08-02-006`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 FP16 arithmetic can preserve filtering semantics while improving throughput.

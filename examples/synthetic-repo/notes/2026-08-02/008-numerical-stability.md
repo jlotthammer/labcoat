@@ -50,6 +50,10 @@ summary_metrics:
 ---
 # Experiment 008 — Compensated accumulation reduces worst-case energy error 46x with a 2
 
+## Prior work considered
+
+`find.py --direction numerical-stability` and `find.py --children-of 2026-08-02-007` surfaced `2026-08-02-007`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 CPU accumulation order causes small energy drift and can be improved cheaply with compensated summation.

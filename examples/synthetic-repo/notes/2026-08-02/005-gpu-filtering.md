@@ -53,6 +53,10 @@ summary_metrics:
 ---
 # Experiment 005 — Fusing distance and compaction cuts filter latency from 1
 
+## Prior work considered
+
+`find.py --direction gpu-filtering` and `find.py --children-of 2026-08-02-004` surfaced `2026-08-02-004`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 Combining distance calculation and compaction into one kernel will reduce memory traffic and launch overhead.

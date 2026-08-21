@@ -52,6 +52,10 @@ summary_metrics:
 ---
 # Experiment 003 — Radix cell ordering helps dense inputs but regresses sparse workloads, leaving no robust gain
 
+## Prior work considered
+
+`find.py --direction neighbor-search` and `find.py --children-of 2026-08-01-002` surfaced `2026-08-01-002`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 Contiguous cell ordering will improve locality enough to reduce total CPU neighbor-search time.
