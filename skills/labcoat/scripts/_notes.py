@@ -15,6 +15,7 @@ which fails if the two ever drift.
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from dataclasses import dataclass, field
@@ -225,6 +226,97 @@ def load(repository_root: Path | str) -> Corpus:
             )
         )
     return corpus
+
+
+# --- annotations --------------------------------------------------------------
+#
+# Mirrors src/labcoat/annotations.py. Vendored for the same reason the rest of
+# this module is: the hook that reads annotations every turn cannot assume the
+# labcoat application is installed. Needs only json, so no dependency at all.
+
+ANNOTATION_SUFFIX = ".jsonl"
+REPLY_SUFFIX = ".replies.jsonl"
+
+
+def annotations_dir(repository_root: Path | str) -> Path:
+    return Path(repository_root) / "notes" / "annotations"
+
+
+def _relative(path: Path, root: Path) -> str:
+    """Repo-relative when possible, absolute otherwise, for readable messages."""
+    try:
+        return str(path.relative_to(root))
+    except ValueError:
+        return str(path)
+
+
+def _read_jsonl(path: Path, root: Path) -> tuple[list[dict], list[dict]]:
+    if not path.is_file():
+        return [], []
+    records: list[dict] = []
+    malformed: list[dict] = []
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        return [], [{"path": _relative(path, root), "line": 0, "reason": f"unreadable: {exc}"}]
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError as exc:
+            malformed.append({"path": _relative(path, root), "line": number, "reason": f"invalid JSON: {exc.msg}"})
+            continue
+        if not isinstance(record, dict):
+            malformed.append({"path": _relative(path, root), "line": number, "reason": "expected a JSON object"})
+            continue
+        records.append(record)
+    return records, malformed
+
+
+def read_annotations(repository_root: Path | str) -> list[dict]:
+    """Outstanding annotations per experiment, newest-last.
+
+    "Open" is derived (annotation ids minus replied ids), never stored, matching
+    the application. Unreadable lines are reported, never skipped: a line that
+    cannot be parsed may be the most important instruction given.
+    """
+    root = Path(repository_root)
+    directory = annotations_dir(root)
+    if not directory.is_dir():
+        return []
+
+    experiments: set[str] = set()
+    for path in directory.iterdir():
+        if not path.is_file():
+            continue
+        if path.name.endswith(REPLY_SUFFIX):
+            experiments.add(path.name[: -len(REPLY_SUFFIX)])
+        elif path.name.endswith(ANNOTATION_SUFFIX):
+            experiments.add(path.name[: -len(ANNOTATION_SUFFIX)])
+
+    result = []
+    for experiment_id in sorted(e for e in experiments if _SAFE_ANNOTATION_ID.match(e)):
+        raw, malformed = _read_jsonl(directory / f"{experiment_id}{ANNOTATION_SUFFIX}", root)
+        replies, bad = _read_jsonl(directory / f"{experiment_id}{REPLY_SUFFIX}", root)
+        malformed += bad
+        replied = {str(r.get("annotation_id")) for r in replies if r.get("annotation_id")}
+        open_items = [
+            r for r in raw
+            if isinstance(r.get("id"), str) and r["id"] and r["id"] not in replied
+        ]
+        if open_items or malformed:
+            result.append(
+                {
+                    "experiment_id": experiment_id,
+                    "open": open_items,
+                    "malformed": malformed,
+                }
+            )
+    return result
+
+
+_SAFE_ANNOTATION_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def fail_unavailable(message: str) -> int:

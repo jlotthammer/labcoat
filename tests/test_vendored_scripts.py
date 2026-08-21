@@ -277,3 +277,47 @@ def test_bundled_hook_commands_point_at_files_that_exist():
 
     assert ("Stop", "gate") in seen_modes, "Stop must gate, not merely inject"
     assert ("UserPromptSubmit", "inject") in seen_modes, "mid-run guidance needs UserPromptSubmit"
+
+
+def test_vendored_annotation_reader_matches_the_app(tmp_path: Path):
+    """The hook reads annotations without the app installed, so the two readers
+    must agree on what counts as open."""
+    from labcoat import annotations as app_annotations
+
+    directory = tmp_path / "notes" / "annotations"
+    directory.mkdir(parents=True)
+    (directory / "x-1.jsonl").write_text(
+        '{"id":"a","at":"t","body":"one","scope":""}\n'
+        '{"id":"b","at":"t","body":"two","scope":"protocol"}\n'
+    )
+    (directory / "x-1.replies.jsonl").write_text(
+        '{"annotation_id":"a","at":"t","action":"declined","body":""}\n'
+    )
+
+    app = app_annotations.read_experiment(tmp_path, "x-1")
+    vendored = _notes.read_annotations(tmp_path)
+
+    assert [a.id for a in app.open] == [r["id"] for r in vendored[0]["open"]]
+    assert app.blocks_completion is bool(vendored[0]["open"] or vendored[0]["malformed"])
+
+
+def test_vendored_annotation_reader_reports_malformed_like_the_app(tmp_path: Path):
+    from labcoat import annotations as app_annotations
+
+    directory = tmp_path / "notes" / "annotations"
+    directory.mkdir(parents=True)
+    (directory / "x-1.jsonl").write_text('{"id":"ok","body":"real"}\n{"id":"bad", TRUNC\n')
+
+    app = app_annotations.read_experiment(tmp_path, "x-1")
+    vendored = _notes.read_annotations(tmp_path)
+    assert len(app.malformed) == len(vendored[0]["malformed"]) == 1
+    assert app.blocks_completion and vendored[0]["malformed"]
+
+
+def test_hook_does_not_shell_out_to_the_labcoat_cli():
+    """It used to, which made it depend on an install the plugin never provides
+    and pick whatever `labcoat` was first on PATH -- including a dangling shim."""
+    source = (SCRIPTS / "labcoat-stop-hook.py").read_text()
+    assert '"annotations"' not in source, "hook must not invoke the CLI's annotations command"
+    assert "LABCOAT_BIN" not in source, "no CLI to select any more"
+    assert "_notes.read_annotations" in source
