@@ -149,6 +149,49 @@ else
   die "hook failed on a bare PATH"
 fi
 
+# --- CLI skew ----------------------------------------------------------------
+#
+# The plugin and the CLI are separate artifacts with separate distribution, so a
+# host can carry a current skill and a stale `labcoat`. That combination reports
+# a perfectly good note as malformed, and this script used to say nothing about
+# it -- all green, then a failure from a component it deliberately skipped.
+
+say "Checking for a stale CLI"
+
+plugin_version="${root##*/}"
+if ! command -v labcoat >/dev/null 2>&1; then
+  ok "no labcoat CLI installed (optional; --with-cli adds it)"
+else
+  cli_version=$(labcoat --version 2>/dev/null | awk '{print $2}')
+  if [ -z "$cli_version" ]; then
+    # No --version at all means older than 0.8.4.
+    cli_version="pre-0.8.4"
+  fi
+  if [ "$cli_version" = "$plugin_version" ]; then
+    ok "labcoat CLI $cli_version matches the plugin"
+  else
+    warn "labcoat CLI is $cli_version but the plugin is $plugin_version."
+    echo "     A stale CLI reports current notes as malformed ('requires status')."
+    if [ "$CHECK_ONLY" = 1 ]; then
+      echo "     Fix with:  uv tool upgrade labcoat"
+    else
+      if [ "$ASSUME_YES" = 1 ]; then reply=y; else
+        printf '     Upgrade it now? [y/N] '
+        read -r reply </dev/tty || reply=n
+      fi
+      case "$reply" in
+        [yY]*)
+          command -v uv >/dev/null 2>&1 || die "uv is required to upgrade the CLI"
+          uv tool install --force "git+${REPO_URL}" >/dev/null 2>&1 \
+            && ok "labcoat CLI now $(labcoat --version 2>/dev/null | awk '{print $2}')" \
+            || die "CLI upgrade failed"
+          ;;
+        *) warn "Skipped. Run 'uv tool upgrade labcoat' before using 'labcoat serve'." ;;
+      esac
+    fi
+  fi
+fi
+
 say "Done"
 cat <<'EOF'
   Restart Claude Code, or run /reload-plugins, to load the hooks.
