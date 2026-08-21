@@ -94,6 +94,29 @@ notes/artifacts/<experiment-id>/
 
 Do not share artifact directories between experiments.
 
+## Pre-registration is a commit, not an intention
+
+Commit the note in `ACTIVE` state, with the hypothesis and expected observation
+written and `Results` still empty, **before** meaningful execution begins.
+
+Git is then the evidence that the hypothesis predates the result. Without it,
+a note whose hypothesis sections were backfilled at completion is
+indistinguishable from one written in advance — and for a `CONFIRMATORY`
+experiment that distinction is the whole claim.
+
+The checkable form is a pair of commits:
+
+1. the note's first commit contains `state: ACTIVE` with an empty `Results`;
+2. the commit flipping it to `COMPLETE` is a distinct, later commit.
+
+This holds regardless of where evidence lives, including experiments whose
+artifacts are external URIs or gitignored, so it does not depend on an
+`artifacts/` directory ever being committed.
+
+Be clear about what this buys: it makes backfilling costly and auditable, not
+impossible. Someone determined to fake pre-registration still can. The point is
+that honest work leaves proof and dishonest work leaves a trace.
+
 ## Experiment boundary
 
 Create one note when a hypothesis/question is tested and the attempt produces evidence, including informative failure.

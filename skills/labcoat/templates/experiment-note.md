@@ -37,6 +37,12 @@ summary_metrics: []
 
 # Experiment — Short title
 
+## Prior work considered
+
+The search that was run and what it returned — the `labcoat find` queries and the
+experiment ids they surfaced, or "none found". This is what makes a repeated
+experiment diagnosable: whether the search missed it or the result was ignored.
+
 ## Hypothesis
 
 State one falsifiable claim or explicit question.

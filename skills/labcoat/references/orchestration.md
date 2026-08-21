@@ -262,6 +262,20 @@ The safest landing order is:
 
 If several independent valid notes land together, no ordering is required among siblings.
 
+## Preserving pre-registration on landing
+
+The proof that a hypothesis predated its result is the ordering of the note's
+commits, so landing must not flatten it.
+
+Squash-merging a worker's branch collapses the `ACTIVE` commit and the
+`COMPLETE` commit into one, destroying the ordering evidence and leaving a note
+indistinguishable from one backfilled at completion. Merge or rebase worker
+branches so the note's own history survives, or the pre-registration guarantee
+is workstream-local and does not reach the canonical branch.
+
+This matters most in exactly the case Labcoat is built for: parallel workers
+landing several experiments at once.
+
 ## Failure and recovery
 
 ### Worker crashes while note is ACTIVE
