@@ -433,8 +433,40 @@ fn radio_group(
         .collect()
 }
 
+/// Menu state, read from the store only where that is safe.
+///
+/// `Builder::menu` runs before plugin state is managed, so reading the store
+/// there panics ("state() called before manage()"). The menu is therefore built
+/// from defaults first and refreshed from the store in `setup`.
+struct MenuPrefs {
+    editor: String,
+    theme: String,
+    reload: String,
+    reopen: bool,
+}
+
+impl MenuPrefs {
+    fn defaults() -> Self {
+        Self {
+            editor: "vscode".into(),
+            theme: "system".into(),
+            reload: "balanced".into(),
+            reopen: false,
+        }
+    }
+
+    fn from_store(app: &AppHandle) -> Self {
+        Self {
+            editor: setting(app, EDITOR_KEY, "vscode"),
+            theme: setting(app, THEME_KEY, "system"),
+            reload: setting(app, RELOAD_KEY, "balanced"),
+            reopen: setting_bool(app, REOPEN_KEY, false),
+        }
+    }
+}
+
 fn refresh_menu(app: &AppHandle) {
-    match build_menu(app) {
+    match build_menu(app, &MenuPrefs::from_store(app)) {
         Ok(menu) => {
             if let Err(error) = app.set_menu(menu) {
                 eprintln!("could not refresh the Labcoat menu: {error}");
@@ -463,7 +495,7 @@ fn clear_recent_repositories(
     Ok(desktop_state(app, state))
 }
 
-fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+fn build_menu(app: &AppHandle, prefs: &MenuPrefs) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(
         app,
         OPEN_MENU_ID,
@@ -526,20 +558,15 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         ],
     )?;
 
-    let editors = radio_group(app, EDITOR_KEY, &EDITORS, &setting(app, EDITOR_KEY, "vscode"))?;
-    let themes = radio_group(app, THEME_KEY, &THEMES, &setting(app, THEME_KEY, "system"))?;
-    let reloads = radio_group(
-        app,
-        RELOAD_KEY,
-        &RELOAD_PROFILES,
-        &setting(app, RELOAD_KEY, "balanced"),
-    )?;
+    let editors = radio_group(app, EDITOR_KEY, &EDITORS, &prefs.editor)?;
+    let themes = radio_group(app, THEME_KEY, &THEMES, &prefs.theme)?;
+    let reloads = radio_group(app, RELOAD_KEY, &RELOAD_PROFILES, &prefs.reload)?;
     let reopen = CheckMenuItem::with_id(
         app,
         REOPEN_KEY,
         "Reopen Last Repository on Launch",
         true,
-        setting_bool(app, REOPEN_KEY, false),
+        prefs.reopen,
         None::<&str>,
     )?;
 
@@ -592,7 +619,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_store::Builder::default().build())
-        .menu(build_menu)
+        .menu(|app| build_menu(app, &MenuPrefs::defaults()))
         .on_menu_event(|app, event| match event.id().as_ref() {
             OPEN_MENU_ID => {
                 let app = app.clone();
@@ -647,6 +674,9 @@ pub fn run() {
                 })?;
             let launcher_url = window.url()?;
             app.manage(DesktopState::new(launcher_url));
+            // Plugin state exists by now, so the persisted preferences can be
+            // read and the menu's checkmarks made truthful.
+            refresh_menu(&app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

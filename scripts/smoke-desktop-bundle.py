@@ -67,6 +67,40 @@ def read_control_event(process: subprocess.Popen[str], timeout: float) -> dict[s
     raise RuntimeError(f"backend did not emit a readiness event within {timeout:.1f}s")
 
 
+def check_shell_starts(app: Path, seconds: float = 8.0) -> None:
+    """Launch the Tauri shell and require that it stays up.
+
+    This test previously exercised only the Python sidecar, so a panic in the
+    shell -- for instance reading plugin state before the plugin is managed --
+    produced a bundle that built, smoke-tested and shipped, then exited 101 the
+    moment a user opened it.
+    """
+    binary = app / "Contents" / "MacOS" / "labcoat-desktop"
+    if not binary.is_file():
+        raise RuntimeError(f"shell binary missing: {binary}")
+    process = subprocess.Popen(
+        [str(binary)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        stdout, stderr = process.communicate(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        # Still running after the grace period is the passing case.
+        process.terminate()
+        try:
+            process.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        print(f"shell stayed up for {seconds:.0f}s: ok")
+        return
+    raise RuntimeError(
+        f"shell exited early with code {process.returncode}\n"
+        f"stdout:\n{stdout.strip()}\nstderr:\n{stderr.strip()}"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("app", type=Path)
@@ -86,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
         raise RuntimeError(
             f"unexpected hardened-runtime state for {backend}: expected {expected}, got {hardened}\n{details}"
         )
+
+    check_shell_starts(app)
 
     process = subprocess.Popen(
         [str(backend), "--host", "127.0.0.1", "--port", "0"],
