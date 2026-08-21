@@ -54,7 +54,9 @@ def parse_note(path: Path, repository_root: Path | None = None) -> ExperimentNot
         raise NoteParseError(
             f"{path}: frontmatter uses `status:`, which was renamed to `outcome:`. "
             "Either rename the field in this note, or you are reading current notes "
-            "with an older labcoat -- upgrade it (uv tool upgrade labcoat). "
+            "with an older labcoat -- reinstall it: uv tool install --force "
+            "git+https://github.com/jlotthammer/labcoat (uv tool upgrade is a no-op "
+            "for a git-installed tool). "
             "An older labcoat reports the mirror image of this as "
             "'requires status'."
         )
