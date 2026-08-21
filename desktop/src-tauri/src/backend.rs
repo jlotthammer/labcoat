@@ -261,13 +261,33 @@ fn with_stderr(message: impl Into<String>, stderr: &str) -> String {
     }
 }
 
-fn desktop_args() -> Vec<OsString> {
+/// Poll interval and debounce for a named profile. These must be decided before
+/// the backend is spawned, which is why the Tauri store owns the preference
+/// rather than the backend.
+pub fn reload_timings(profile: &str) -> (&'static str, &'static str) {
+    match profile {
+        "responsive" => ("0.15", "0.06"),
+        "network" => ("1.5", "0.4"),
+        _ => ("0.35", "0.12"),
+    }
+}
+
+fn desktop_args_with(profile: &str) -> Vec<OsString> {
+    let (poll, debounce) = reload_timings(profile);
     vec![
         OsString::from("--host"),
         OsString::from("127.0.0.1"),
         OsString::from("--port"),
         OsString::from("0"),
+        OsString::from("--poll-interval"),
+        OsString::from(poll),
+        OsString::from("--reload-debounce"),
+        OsString::from(debounce),
     ]
+}
+
+fn desktop_args() -> Vec<OsString> {
+    desktop_args_with("balanced")
 }
 
 fn development_args() -> Vec<OsString> {

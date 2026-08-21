@@ -36,3 +36,24 @@ def test_table_and_link_styles_exist():
         ".markdown-body h2",
     ):
         assert selector in styles, f"missing style for {selector}"
+
+
+def test_evaluated_slice_contains_only_declarations():
+    """The renderer self-check evaluates from `function esc(` to `function lineageCard(`.
+
+    Executable top-level statements in that range reference DOM globals that do
+    not exist under node, so the check fails for a reason unrelated to rendering.
+    """
+    source = APP_JS.read_text()
+    start = source.index("function esc(value) {")
+    end = source.index("function lineageCard(")
+    sliced = source[start:end]
+    for offender in ("document.", "location.search", "window."):
+        for line in sliced.splitlines():
+            stripped = line.strip()
+            if stripped.startswith(("//", "*", "/*")):
+                continue
+            if offender in stripped and not line.startswith((" ", "\t")):
+                raise AssertionError(
+                    f"top-level statement touching {offender} inside the evaluated slice: {stripped}"
+                )
