@@ -245,6 +245,43 @@ module beside it. Note validation needs either `uv` (which resolves its one
 dependency automatically) or PyYAML, and says so loudly on stdout if neither
 is present rather than silently reporting no problems.
 
+## Serving a repository on a remote host
+
+Labcoat has **no authentication**. Its API serves any file under the repository
+root, writes annotations, and can spawn an editor process, so the port must never
+be reachable by anything you would not hand a shell to. `--host` therefore
+defaults to loopback, and binding it elsewhere prints a warning naming what gets
+exposed.
+
+Forward the port instead of opening it. On the remote host:
+
+```bash
+labcoat serve /path/to/repository          # 127.0.0.1:8765, the default
+```
+
+Locally:
+
+```bash
+ssh -N -L 8765:127.0.0.1:8765 <host>       # -N: forward only, no shell
+open http://127.0.0.1:8765
+```
+
+Live reload works over the tunnel: note changes stream as server-sent events.
+
+Notes:
+
+- The remote host needs the CLI, which the plugin does not install:
+  `./scripts/install.sh --with-cli`, or `uv tool install git+https://github.com/jlotthammer/labcoat`.
+- Pick a distinct local port per host (`-L 8766:127.0.0.1:8765`) when tunnelling
+  more than one repository at a time.
+- The desktop app cannot open a remote repository: it spawns its own local
+  backend. Use the browser and a tunnel.
+- "Open in VS Code" acts on the **server**, so on a remote host it tries to launch
+  an editor there. Expect it to fail on a headless machine; the note content and
+  artifact previews work normally.
+- Add `-o ExitOnForwardFailure=yes` if you script the tunnel, so a port collision
+  fails loudly instead of silently connecting without the forward.
+
 ## Live demo
 
 ```bash
