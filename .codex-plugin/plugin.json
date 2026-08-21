@@ -27,5 +27,6 @@
       "Use Labcoat to run this experiment.",
       "Search notes/ for prior work on this hypothesis."
     ]
-  }
+  },
+  "hooks": "./hooks/labcoat-hooks.json"
 }

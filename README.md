@@ -184,9 +184,21 @@ labcoat annotations . --open          # exit 1 when anything is unanswered
 ### Agent hooks
 
 Delivery has to be enforced by the harness rather than left to the agent's
-judgement, otherwise guidance that arrives mid-run is simply missed. Add to
-`~/.claude/settings.json`, pointing `command` at
-`skills/labcoat/scripts/labcoat-stop-hook.py`:
+judgement, otherwise guidance that arrives mid-run is simply missed.
+
+**Installing the plugin is enough** — it declares these hooks itself, so they
+arrive with the install and resolve through `${CLAUDE_PLUGIN_ROOT}`:
+
+| Event | Mode | Why |
+| --- | --- | --- |
+| `SessionStart` | `inject` | guidance left since the last session |
+| `UserPromptSubmit` | `inject` | catches an annotation written mid-run |
+| `Stop` | `gate` | blocks completion while anything is unanswered |
+
+Configure it by hand only when running from a checkout rather than an install —
+for developing the hook itself, where you want your working tree instead of the
+published copy. In that case add the following and note that it will run
+*alongside* the plugin's hooks unless the plugin is disabled:
 
 | Event | Mode | Why |
 | --- | --- | --- |
