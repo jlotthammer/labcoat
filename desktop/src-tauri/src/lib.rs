@@ -73,6 +73,7 @@ impl Drop for DesktopState {
 #[derive(Debug, Serialize)]
 struct DesktopSnapshot {
     recent_repositories: Vec<RecentRepositoryView>,
+    reopen_last_repository: bool,
     active_repository: Option<String>,
     backend_ready: bool,
     last_error: Option<String>,
@@ -334,6 +335,7 @@ fn desktop_state(app: AppHandle, state: State<'_, DesktopState>) -> DesktopSnaps
         .collect();
     DesktopSnapshot {
         recent_repositories,
+        reopen_last_repository: setting_bool(&app, REOPEN_KEY, false),
         active_repository,
         backend_ready,
         last_error,
