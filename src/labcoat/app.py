@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import subprocess
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
@@ -156,6 +158,45 @@ def create_app(
             raise HTTPException(status_code=400, detail="Unsupported editor")
         scheme = "vscode" if editor == "vscode" else "cursor"
         return {"url": f"{scheme}://file/{quote(str(candidate))}"}
+
+    @app.post("/api/open-in-editor")
+    def open_in_editor(path: str, editor: str = "vscode"):
+        """Hand a repository path to the OS so the editor opens it.
+
+        The frontend used to navigate to a vscode:// URL itself, which works in a
+        browser but not in the desktop shell: the main window runs on this
+        server's origin, so it has no Tauri IPC, and the webview drops an
+        unhandled scheme. Doing it here works in both, with no shell plugin.
+
+        Only a path is accepted, never a URL -- the scheme is constructed from a
+        validated repo-relative path, so this cannot be used to launch arbitrary
+        handlers.
+        """
+        current = store()
+        if editor not in {"vscode", "cursor"}:
+            raise HTTPException(status_code=400, detail="Unsupported editor")
+        if is_uri(path):
+            raise HTTPException(status_code=400, detail="Expected a repository path, not a URI")
+        candidate = (current.repository_root / path).resolve()
+        try:
+            candidate.relative_to(current.repository_root)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Path escapes repository") from exc
+        if not candidate.exists():
+            raise HTTPException(status_code=404, detail="Path not found")
+
+        url = f"{editor}://file/{quote(str(candidate))}"
+        opener = {"darwin": ["open"], "win32": ["cmd", "/c", "start", ""]}.get(
+            sys.platform, ["xdg-open"]
+        )
+        try:
+            finished = subprocess.run([*opener, url], capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise HTTPException(status_code=500, detail=f"could not launch editor: {exc}") from exc
+        if finished.returncode != 0:
+            detail = (finished.stderr or finished.stdout).strip() or f"exit {finished.returncode}"
+            raise HTTPException(status_code=502, detail=f"editor did not open: {detail}")
+        return {"opened": url}
 
     @app.get("/api/file")
     def repository_file(path: str):

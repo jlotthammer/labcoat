@@ -5,6 +5,8 @@ description: Use when changing code, algorithms, kernels, configuration, data, n
 
 # Labcoat
 
+!`"$SKILL_DIR"/scripts/check-deps.sh`
+
 ## Principle
 
 Treat experimental development as hypothesis testing.
@@ -14,6 +16,11 @@ Treat experimental development as hypothesis testing.
 This applies equally to ML, algorithms, numerical methods, kernels, compilers, systems, APIs, scientific software, and performance engineering.
 
 **REQUIRED REFERENCE:** Before creating or completing an experiment note, read `references/note-schema.md`.
+
+Paths below written as `"$SKILL_DIR"` mean this skill's own directory, which is
+reported when the skill loads ("Base directory for this skill: ..."). Scripts ship
+with the skill, so they are always present at that location -- including in a plugin
+install, where the absolute path is inside the plugin cache.
 
 For expensive, stochastic, distributed, performance-sensitive, numerical, or hardware-sensitive work, also read `references/footguns.md`.
 
@@ -27,9 +34,9 @@ Before changing anything:
 2. Search prior experiments with the vendored script, not by improvising greps:
 
    ```bash
-   uv run path/to/labcoat/skills/labcoat/scripts/find.py --text "<terms>"
-   uv run path/to/labcoat/skills/labcoat/scripts/find.py --direction <direction>
-   uv run path/to/labcoat/skills/labcoat/scripts/find.py --children-of <experiment-id>
+   uv run "$SKILL_DIR"/scripts/find.py --text "<terms>"
+   uv run "$SKILL_DIR"/scripts/find.py --direction <direction>
+   uv run "$SKILL_DIR"/scripts/find.py --children-of <experiment-id>
    ```
 
    Record the queries you ran and the ids they returned under `Prior work
@@ -92,7 +99,7 @@ YYYY-MM-DD-<8 lowercase hex characters>
 Generate one with:
 
 ```bash
-python path/to/labcoat/scripts/new-experiment-id.py
+python "$SKILL_DIR"/scripts/new-experiment-id.py
 ```
 
 Existing sequential IDs remain valid. In concurrent work, do not allocate IDs by scanning for "the next number" unless a single coordinator reserves all IDs before dispatch.
@@ -294,7 +301,7 @@ parallel batch is running. Use `scripts/find.py` for anything an agent needs.
 If a human-readable index is desired, regenerate it after note changes with:
 
 ```bash
-python path/to/labcoat/scripts/rebuild-index.py /path/to/repository
+python "$SKILL_DIR"/scripts/rebuild-index.py /path/to/repository
 ```
 
 Labcoat may also derive the same index dynamically from the notes.
@@ -320,7 +327,7 @@ Gates 1-4 are claims about what ran and only you can attest to them. The record
 gate is mechanical, so run it rather than asserting it:
 
 ```bash
-uv run path/to/labcoat/skills/labcoat/scripts/validate.py --active-only
+uv run "$SKILL_DIR"/scripts/validate.py --active-only
 ```
 
 Exit 0 valid, 1 invalid, 2 could not check. It checks field vocabularies, that

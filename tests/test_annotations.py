@@ -14,7 +14,7 @@ from labcoat.app import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_ROOT = ROOT / "examples" / "synthetic-repo"
-HOOK = ROOT / "scripts" / "labcoat-stop-hook.py"
+HOOK = ROOT / "skills" / "labcoat" / "scripts" / "labcoat-stop-hook.py"
 EXPERIMENT = "2026-08-01-001"
 
 

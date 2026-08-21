@@ -761,8 +761,16 @@ function renderInspector(e) {
     btn.addEventListener('blur', () => setHoverExperiment(null));
   });
   els.inspector.querySelectorAll('.code-ref').forEach(link => link.addEventListener('click', async () => {
-    const response = await fetch(`/api/source-link?path=${encodeURIComponent(link.dataset.path)}&editor=${PREFERRED_EDITOR}`);
-    if (response.ok) window.location.href = (await response.json()).url;
+    // The server launches the editor. Navigating to a vscode:// URL from here
+    // works in a browser but is silently dropped by the desktop webview.
+    const response = await fetch(
+      `/api/open-in-editor?path=${encodeURIComponent(link.dataset.path)}&editor=${PREFERRED_EDITOR}`,
+      {method: 'POST'},
+    );
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({detail: response.status}));
+      console.error('Could not open in editor:', detail.detail);
+    }
   }));
   els.inspector.querySelector('.annotation-form')?.addEventListener('submit', event => {
     event.preventDefault();

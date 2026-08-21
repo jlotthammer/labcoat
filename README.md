@@ -186,7 +186,7 @@ labcoat annotations . --open          # exit 1 when anything is unanswered
 Delivery has to be enforced by the harness rather than left to the agent's
 judgement, otherwise guidance that arrives mid-run is simply missed. Add to
 `~/.claude/settings.json`, pointing `command` at
-`scripts/labcoat-stop-hook.py`:
+`skills/labcoat/scripts/labcoat-stop-hook.py`:
 
 | Event | Mode | Why |
 | --- | --- | --- |
@@ -199,11 +199,11 @@ judgement, otherwise guidance that arrives mid-run is simply missed. Add to
   "hooks": {
     "UserPromptSubmit": [
       { "hooks": [{ "type": "command",
-                    "command": "python3 /path/to/labcoat/scripts/labcoat-stop-hook.py --mode inject" }] }
+                    "command": "python3 /path/to/labcoat/skills/labcoat/scripts/labcoat-stop-hook.py --mode inject" }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command",
-                    "command": "python3 /path/to/labcoat/scripts/labcoat-stop-hook.py --mode gate" }] }
+                    "command": "python3 /path/to/labcoat/skills/labcoat/scripts/labcoat-stop-hook.py --mode gate" }] }
     ]
   }
 }
