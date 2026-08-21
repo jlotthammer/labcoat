@@ -270,8 +270,10 @@ Live reload works over the tunnel: note changes stream as server-sent events.
 
 Notes:
 
+- `uv tool upgrade` is a no-op for a git-installed tool; reinstall with
+  `--force` and the release tag to move it.
 - The remote host needs the CLI, which the plugin does not install:
-  `./scripts/install.sh --with-cli`, or `uv tool install git+https://github.com/jlotthammer/labcoat`.
+  `./scripts/install.sh --with-cli`, or `uv tool install --force git+https://github.com/jlotthammer/labcoat@labcoat--vX.Y.Z`.
 - Pick a distinct local port per host (`-L 8766:127.0.0.1:8765`) when tunnelling
   more than one repository at a time.
 - The desktop app cannot open a remote repository: it spawns its own local

@@ -1,6 +1,6 @@
 {
   "name": "labcoat",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "Local-first experimental provenance workspace: turns structured experiment notes into a live reasoning graph of hypotheses, evidence, code changes, and lineage.",
   "author": {
     "name": "Jeff Lotthammer"

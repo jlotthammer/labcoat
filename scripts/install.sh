@@ -103,8 +103,14 @@ fi
 if [ "$WITH_CLI" = 1 ] && [ "$CHECK_ONLY" = 0 ]; then
   say "Installing the labcoat CLI (optional)"
   command -v uv >/dev/null 2>&1 || die "uv is required to install the CLI"
-  uv tool install --force "git+${REPO_URL}" >/dev/null 2>&1 \
-    && ok "labcoat CLI installed ($(labcoat --help >/dev/null 2>&1 && echo working || echo 'not on PATH yet'))" \
+  # Pinned to the same tag as the plugin: a branch-tracking CLI drifts out of
+  # step with the skill, which is the skew this script now warns about.
+  plugin_pin=$(find "$HOME/.claude/plugins/cache" -maxdepth 4 -type d -path '*labcoat*' -name '0.*' 2>/dev/null | sort -V | tail -1)
+  plugin_pin="${plugin_pin##*/}"
+  target="git+${REPO_URL}"
+  [ -n "$plugin_pin" ] && target="${target}@labcoat--v${plugin_pin}"
+  uv tool install --force "$target" >/dev/null 2>&1 \
+    && ok "labcoat CLI $(labcoat --version 2>/dev/null | awk '{print $2}') installed from ${target##*@}" \
     || die "CLI install failed"
 fi
 
@@ -170,24 +176,37 @@ else
   if [ "$cli_version" = "$plugin_version" ]; then
     ok "labcoat CLI $cli_version matches the plugin"
   else
+    # Which side is behind changes both the symptom and the fix.
+    older=$(printf '%s\n%s\n' "$cli_version" "$plugin_version" | sort -V | head -1)
     warn "labcoat CLI is $cli_version but the plugin is $plugin_version."
-    echo "     A stale CLI reports current notes as malformed ('requires status')."
-    if [ "$CHECK_ONLY" = 1 ]; then
-      echo "     Fix with:  uv tool upgrade labcoat"
+    if [ "$older" != "$cli_version" ]; then
+      # Plugin behind: reinstalling the CLI would widen the gap, not close it.
+      echo "     The plugin is behind, not the CLI. The skill may not document what"
+      echo "     this CLI expects. Close it with:"
+      echo "       claude plugin update labcoat@$MARKETPLACE_NAME"
     else
-      if [ "$ASSUME_YES" = 1 ]; then reply=y; else
-        printf '     Upgrade it now? [y/N] '
-        read -r reply </dev/tty || reply=n
+      echo "     The CLI is behind: it reports current notes as malformed"
+      echo "     ('requires status'), because the skill writes the newer field names."
+      fix="uv tool install --force git+${REPO_URL}@labcoat--v${plugin_version}"
+      if [ "$CHECK_ONLY" = 1 ]; then
+        echo "     Fix with:  $fix"
+        echo "     (uv tool upgrade is a no-op for a git-installed tool.)"
+      else
+        if [ "$ASSUME_YES" = 1 ]; then reply=y; else
+          printf '     Reinstall the CLI at the plugin version now? [y/N] '
+          read -r reply </dev/tty || reply=n
+        fi
+        case "$reply" in
+          [yY]*)
+            command -v uv >/dev/null 2>&1 || die "uv is required to reinstall the CLI"
+            uv tool install --force "git+${REPO_URL}@labcoat--v${plugin_version}" >/dev/null 2>&1 \
+              && ok "labcoat CLI now $(labcoat --version 2>/dev/null | awk '{print $2}')" \
+              || die "CLI reinstall failed"
+            ;;
+          *) warn "Skipped. 'labcoat serve' misreads current notes until you run:"
+             echo "       $fix" ;;
+        esac
       fi
-      case "$reply" in
-        [yY]*)
-          command -v uv >/dev/null 2>&1 || die "uv is required to upgrade the CLI"
-          uv tool install --force "git+${REPO_URL}" >/dev/null 2>&1 \
-            && ok "labcoat CLI now $(labcoat --version 2>/dev/null | awk '{print $2}')" \
-            || die "CLI upgrade failed"
-          ;;
-        *) warn "Skipped. Run 'uv tool upgrade labcoat' before using 'labcoat serve'." ;;
-      esac
     fi
   fi
 fi
