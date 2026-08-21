@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Claude Code hook: surface human annotations and block completion on unanswered ones.
+"""Claude Code hook: enforce the checks that would otherwise be prose.
 
 Two modes:
 
   --mode inject   print outstanding annotations so they enter the agent's context
-  --mode gate     refuse turn completion while annotations are unanswered
+  --mode gate     refuse turn completion while the record is unfinished
+
+`gate` answers one question -- may this turn end? -- with two predicates:
+unanswered human annotations, and a note that fails validation. Both existed as
+rules before this hook; only the first was ever enforced, which is precisely the
+asymmetry this closes.
 
 Install `inject` on `SessionStart` and `UserPromptSubmit`, and `gate` on `Stop`.
 `UserPromptSubmit` is the one that matters most: it is what makes an annotation
@@ -88,6 +93,34 @@ def query(root: Path) -> tuple[str | None, str]:
     return None, f"`labcoat annotations` failed: {detail or finished.returncode}"
 
 
+def validate_notes(root: Path) -> tuple[int, str]:
+    """Run the vendored validator on notes this worker owns.
+
+    Ownership follows worktree isolation, which the orchestration model already
+    guarantees: whatever ACTIVE notes are modified in this working tree are ours.
+
+    Honours the scripts' exit-code contract -- 0 valid, 1 invalid, 2 unrunnable --
+    so an unrunnable check warns instead of blocking, while an actually invalid
+    note blocks.
+    """
+    script = Path(__file__).resolve().parent.parent / "skills" / "labcoat" / "scripts" / "validate.py"
+    if not script.is_file():
+        return 2, f"validator not found at {script}"
+    runner = [shutil.which("uv"), "run", "--quiet", str(script)] if shutil.which("uv") else [
+        sys.executable, str(script)
+    ]
+    try:
+        finished = subprocess.run(
+            [*runner, str(root), "--active-only"],
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return 2, f"could not run the validator: {exc}"
+    return finished.returncode, (finished.stdout or finished.stderr).strip()
+
+
 def unavailable_notice(problem: str) -> str:
     # Printed to stdout deliberately: stdout reaches the agent's context, so a
     # broken check is visible instead of silently losing the guarantee.
@@ -108,34 +141,51 @@ def main(argv: list[str] | None = None) -> int:
         return 0  # Not a Labcoat repository; nothing to say.
 
     body, problem = query(root)
+    annotation_notice = None
     if body is None:
         # Fail loud but open: a wedged session with no explanation is worse than
         # a missed check, and the notice lands in context either way.
-        print(unavailable_notice(problem))
-        return 0
-
-    if not body:
-        return 0
+        annotation_notice = unavailable_notice(problem)
+        body = ""
 
     if args.mode == "inject":
-        print(f"{BANNER}:\n{body}\n")
-        print(
-            "Human guidance takes precedence over your current plan. Answer each "
-            "annotation by appending a reply to "
-            "notes/annotations/<experiment-id>.replies.jsonl with action applied, "
-            "declined, or acknowledged. Declining is allowed; ignoring is not. "
-            "Fold material guidance into the experiment note, citing the annotation id."
-        )
+        if annotation_notice:
+            print(annotation_notice)
+        if body:
+            print(f"{BANNER}:\n{body}\n")
+            print(
+                "Human guidance takes precedence over your current plan. Answer each "
+                "annotation by appending a reply to "
+                "notes/annotations/<experiment-id>.replies.jsonl with action applied, "
+                "declined, or acknowledged. Declining is allowed; ignoring is not. "
+                "Fold material guidance into the experiment note, citing the annotation id."
+            )
         return 0
 
-    # gate: exit 2 is the blocking convention, with stderr fed back to the agent.
-    print(
-        f"{BANNER} - cannot finish while these are unanswered:\n{body}\n\n"
-        "Append a reply to notes/annotations/<experiment-id>.replies.jsonl with "
-        "action applied, declined, or acknowledged for each id above. Unreadable "
-        "lines must be reported to the user, not skipped.",
-        file=sys.stderr,
-    )
+    # gate: block on either unanswered guidance or an invalid note.
+    blockers: list[str] = []
+    notices: list[str] = []
+    if annotation_notice:
+        notices.append(annotation_notice)
+    if body:
+        blockers.append(
+            f"{BANNER} - unanswered human guidance:\n{body}\n\n"
+            "Append a reply to notes/annotations/<experiment-id>.replies.jsonl with "
+            "action applied, declined, or acknowledged for each id above. Unreadable "
+            "lines must be reported to the user, not skipped."
+        )
+
+    code, report = validate_notes(root)
+    if code == 1:
+        blockers.append(f"LABCOAT NOTE VALIDATION FAILED:\n{report}")
+    elif code != 0:
+        notices.append(unavailable_notice(f"note validation could not run - {report}"))
+
+    for notice in notices:
+        print(notice)
+    if not blockers:
+        return 0
+    print("\n\n".join(blockers), file=sys.stderr)
     return 2
 
 

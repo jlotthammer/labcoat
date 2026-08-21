@@ -24,7 +24,18 @@ When two or more agents/workers may perform experiments concurrently, **REQUIRED
 Before changing anything:
 
 1. Read the repository's project instructions (`CLAUDE.md`, `AGENTS.md`, or equivalent).
-2. Search `notes/` for related directions, hypotheses, failures, files, symbols, metrics, datasets, hardware, and benchmarks.
+2. Search prior experiments with the vendored script, not by improvising greps:
+
+   ```bash
+   uv run path/to/labcoat/skills/labcoat/scripts/find.py --text "<terms>"
+   uv run path/to/labcoat/skills/labcoat/scripts/find.py --direction <direction>
+   uv run path/to/labcoat/skills/labcoat/scripts/find.py --children-of <experiment-id>
+   ```
+
+   Record the queries you ran and the ids they returned under `Prior work
+   considered`. That is what makes a repeated experiment diagnosable: whether the
+   search missed it or the result was ignored. Results derive from the notes on
+   disk, so there is nothing to regenerate and nothing that goes stale mid-batch.
 3. Establish repository state and pre-existing changes.
 4. Establish the baseline needed for a valid comparison.
 5. Identify the existing experiment lineage. Do not repeat work because prior evidence is inconvenient to reconstruct.
@@ -274,6 +285,12 @@ Experiment workers write their own note and their own artifact namespace only.
 
 `notes/README.md`, dashboards, summaries, and indexes are **derived views**, not experiment-owned state. Workers must not update them.
 
+`scripts/rebuild-index.py` produces a **human-readable** table for people
+browsing the repository. It is not a search tool and must not be used as one: it
+carries no `parents` column, so it cannot answer lineage questions, and a worker
+must never regenerate it mid-batch, which means it is stale exactly when a
+parallel batch is running. Use `scripts/find.py` for anything an agent needs.
+
 If a human-readable index is desired, regenerate it after note changes with:
 
 ```bash
@@ -298,6 +315,19 @@ Do not claim completion until all applicable gates pass:
 4. **Reproduction** — when applicable, evaluate the predefined target claim and record departures from the source method.
 5. **Record** — complete lifecycle state, lineage, code snapshot, code refs, artifacts, outcome, and repository decision.
 6. **Human guidance** — every annotation on this experiment has a recorded reply. See below.
+
+Gates 1-4 are claims about what ran and only you can attest to them. The record
+gate is mechanical, so run it rather than asserting it:
+
+```bash
+uv run path/to/labcoat/skills/labcoat/scripts/validate.py --active-only
+```
+
+Exit 0 valid, 1 invalid, 2 could not check. It checks field vocabularies, that
+parent ids resolve, that artifact paths exist or carry a digest, that a decision
+implies a code snapshot, and that pre-registration ordering holds in git. It is
+vendored with this skill so it works without the `labcoat` application
+installed.
 
 Completion is evidence-based, not confidence-based.
 
