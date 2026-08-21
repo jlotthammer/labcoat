@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: algorithm
 direction: neighbor-search
-status: INCONCLUSIVE
+outcome: INCONCLUSIVE
 decision: REVERT
 headline: Radix cell ordering helps dense inputs but regresses sparse workloads, leaving
   no robust gain.

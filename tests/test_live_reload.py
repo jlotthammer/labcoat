@@ -51,7 +51,7 @@ def test_live_reload_updates_active_experiment_without_restart(tmp_path):
             'headline: Cross-architecture validation is active on a second GPU target.',
             'headline: Second architecture preserves the fused-kernel speedup.',
         )
-        text = text.replace("summary_metrics: []", """status: SUPPORTED\ndecision: KEEP\n\nsummary_metrics:\n  - name: kernel_speedup\n    baseline: 1.0\n    result: 1.31\n    unit: x\n    direction: higher""")
+        text = text.replace("summary_metrics: []", """outcome: SUPPORTED\ndecision: KEEP\n\nsummary_metrics:\n  - name: kernel_speedup\n    baseline: 1.0\n    result: 1.31\n    unit: x\n    direction: higher""")
         note_path.write_text(text)
 
         updated = wait_for(
@@ -61,7 +61,7 @@ def test_live_reload_updates_active_experiment_without_restart(tmp_path):
                 else None
             )
         )
-        assert updated["status"] == "SUPPORTED"
+        assert updated["outcome"] == "SUPPORTED"
         assert updated["decision"] == "KEEP"
         assert updated["headline"] == "Second architecture preserves the fused-kernel speedup."
 

@@ -6,7 +6,7 @@ state: COMPLETE
 class: CONFIRMATORY
 domain: systems
 direction: end-to-end-performance
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Final prespecified benchmark confirms a 6.4x end-to-end speedup with exact
   outputs and improved stability.

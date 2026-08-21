@@ -228,11 +228,11 @@ button.artifact-ref { width: 100%; font: inherit; text-align: left; cursor: poin
 .empty { color: var(--muted); text-align: center; padding: 80px 20px; }
 .selection-changed { animation: inspectorFlash .35s ease-out; }
 @keyframes inspectorFlash { from { box-shadow: inset 0 0 0 2px var(--accent); } to { box-shadow: inset 0 0 0 0 transparent; } }
-.status-SUPPORTED { color: var(--supported); }
-.status-REJECTED { color: var(--rejected); }
-.status-INCONCLUSIVE { color: var(--inconclusive); }
-.status-BLOCKED { color: var(--blocked); }
-.status-ACTIVE { color: var(--active); }
+.outcome-SUPPORTED { color: var(--supported); }
+.outcome-REJECTED { color: var(--rejected); }
+.outcome-INCONCLUSIVE { color: var(--inconclusive); }
+.outcome-BLOCKED { color: var(--blocked); }
+.outcome-ACTIVE { color: var(--active); }
 @media (max-width: 1120px) {
   .toolbar { grid-template-columns: 1fr 1fr; }
   .segmented { grid-column: 1 / -1; }

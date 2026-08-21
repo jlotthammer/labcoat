@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: kernel
 direction: gpu-filtering
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Fusing distance and compaction cuts filter latency from 1.82 ms to 1.25
   ms with zero mismatches.

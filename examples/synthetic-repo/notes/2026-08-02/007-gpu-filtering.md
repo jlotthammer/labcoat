@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: kernel
 direction: gpu-filtering
-status: REJECTED
+outcome: REJECTED
 decision: REVERT
 headline: FP16 filtering is 18% faster but violates boundary-case correctness tolerances.
 tags:

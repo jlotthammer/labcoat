@@ -108,7 +108,7 @@ class LabcoatStore:
                         date=note.date,
                         role=ref.role,
                         symbol=ref.symbol,
-                        status=note.status,
+                        outcome=note.outcome,
                         decision=note.decision,
                         headline=note.headline,
                     )
@@ -155,7 +155,7 @@ class LabcoatStore:
                 experiment_class=note.experiment_class,
                 domain=note.domain,
                 direction=note.direction,
-                status=note.status,
+                outcome=note.outcome,
                 decision=note.decision,
                 headline=note.headline,
                 tags=note.tags,

@@ -6,7 +6,7 @@ state: COMPLETE
 class: EXPLORATORY
 domain: algorithm
 direction: neighbor-search
-status: SUPPORTED
+outcome: SUPPORTED
 decision: KEEP
 headline: Cell lists reduce N=100k runtime from 842 ms to 71 ms with exact neighbor
   parity.
