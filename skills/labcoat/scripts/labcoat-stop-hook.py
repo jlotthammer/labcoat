@@ -103,7 +103,7 @@ def validate_notes(root: Path) -> tuple[int, str]:
     so an unrunnable check warns instead of blocking, while an actually invalid
     note blocks.
     """
-    script = Path(__file__).resolve().parent.parent / "skills" / "labcoat" / "scripts" / "validate.py"
+    script = Path(__file__).resolve().parent / "validate.py"
     if not script.is_file():
         return 2, f"validator not found at {script}"
     runner = [shutil.which("uv"), "run", "--quiet", str(script)] if shutil.which("uv") else [

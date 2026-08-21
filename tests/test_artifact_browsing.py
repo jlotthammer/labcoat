@@ -40,3 +40,26 @@ def test_missing_path_is_still_404():
 
 def test_directory_listing_cannot_escape_the_repository():
     assert client().get("/api/file", params={"path": "../.."}).status_code == 400
+
+
+# --- opening source in an editor ---------------------------------------------
+
+
+def test_open_in_editor_rejects_unsupported_editor():
+    response = client().post(
+        "/api/open-in-editor", params={"path": "src/neighbor_search.py", "editor": "emacs"}
+    )
+    assert response.status_code == 400
+
+
+def test_open_in_editor_rejects_traversal():
+    assert client().post("/api/open-in-editor", params={"path": "../../etc/passwd"}).status_code == 400
+
+
+def test_open_in_editor_rejects_a_uri():
+    """Only repo paths: the scheme is built here, so a URL must never be accepted."""
+    assert client().post("/api/open-in-editor", params={"path": "s3://b/k"}).status_code == 400
+
+
+def test_open_in_editor_404s_for_a_missing_path():
+    assert client().post("/api/open-in-editor", params={"path": "nope.py"}).status_code == 404
