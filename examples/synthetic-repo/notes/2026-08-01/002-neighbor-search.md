@@ -52,6 +52,10 @@ summary_metrics:
 ---
 # Experiment 002 — Cell lists reduce N=100k runtime from 842 ms to 71 ms with exact neighbor parity
 
+## Prior work considered
+
+`find.py --direction neighbor-search` and `find.py --children-of 2026-08-01-001` surfaced `2026-08-01-001`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 Fixed-width spatial cells will reduce candidate generation while preserving exact neighbors.

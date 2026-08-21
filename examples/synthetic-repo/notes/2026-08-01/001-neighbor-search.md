@@ -42,6 +42,10 @@ summary_metrics:
 ---
 # Experiment 001 — Baseline confirms quadratic candidate generation dominates runtime above N=50k
 
+## Prior work considered
+
+`find.py --list-directions` returned nothing and `find.py --text "neighbor"` returned no experiments. First experiment in this repository, which is why `parents` is empty rather than unfilled.
+
 ## Hypothesis
 
 Pair enumeration is the dominant cost and exhibits quadratic scaling at production sizes.

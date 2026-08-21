@@ -50,6 +50,10 @@ summary_metrics:
 ---
 # Experiment 011 — The rebuilt pipeline matches correctness but reaches 92% of the paper's reported throughput
 
+## Prior work considered
+
+`find.py --direction paper-benchmark-reproduction` and `find.py --children-of 2026-08-01-002` surfaced `2026-08-01-002`, `2026-08-02-006`, `2026-08-03-010`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 The reconstructed pipeline can reproduce the paper's throughput within plus or minus 5% while preserving correctness.

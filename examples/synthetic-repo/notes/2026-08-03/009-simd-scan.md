@@ -37,6 +37,10 @@ summary_metrics: []
 ---
 # Experiment 009 — Compiler auto-vectorization remains blocked by a loop-carried dependency
 
+## Prior work considered
+
+`find.py --direction simd-scan` and `find.py --children-of 2026-08-02-008` surfaced `2026-08-02-008`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 Compiler auto-vectorization can accelerate the candidate scan without changing its API.

@@ -83,7 +83,7 @@ def test_desktop_backend_announces_bound_ephemeral_url_and_serves_health():
 
         payload = response.json()
         assert payload["ok"] is True
-        assert payload["experiments"] == 13
+        assert payload["experiments"] == 14
         assert payload["live_reload"] is True
     finally:
         if proc.poll() is None:

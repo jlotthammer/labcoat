@@ -61,6 +61,10 @@ summary_metrics:
 ---
 # Experiment 012 — Final prespecified benchmark confirms a 6
 
+## Prior work considered
+
+`find.py --direction end-to-end-performance` and `find.py --children-of 2026-08-01-002` surfaced `2026-08-01-002`, `2026-08-02-006`, `2026-08-02-008`, `2026-08-03-010`, `2026-08-03-011`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 The retained algorithmic, kernel, numerical, and SIMD changes jointly improve performance without changing required outputs.

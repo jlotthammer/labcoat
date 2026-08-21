@@ -47,6 +47,10 @@ summary_metrics:
 ---
 # Experiment 006 — Confirmatory shape sweep preserves 24–35% fused-kernel speedups across all prespecified cases
 
+## Prior work considered
+
+`find.py --direction gpu-filtering` and `find.py --children-of 2026-08-02-005` surfaced `2026-08-02-005`, recorded under `parents` with the relation and reason for each. No other experiment covered this question.
+
 ## Hypothesis
 
 The fused-kernel improvement generalizes across the prespecified production shape matrix.

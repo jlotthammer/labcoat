@@ -12,7 +12,7 @@ FIXTURE_ROOT = Path(__file__).parent.parent / "examples" / "synthetic-repo"
 def test_store_loads_synthetic_corpus_and_derives_lineage():
     store = LabcoatStore.load(FIXTURE_ROOT)
 
-    assert len(store.experiments) == 13
+    assert len(store.experiments) == 14
     assert store.by_id["2026-08-02-006"].parents[0].id == "2026-08-02-005"
     assert "2026-08-02-006" in store.children["2026-08-02-005"]
     assert store.depth["2026-08-01-001"] == 0

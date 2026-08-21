@@ -14,7 +14,7 @@ def test_api_returns_graph_and_experiment_detail():
     graph = client.get("/api/graph")
     assert graph.status_code == 200
     payload = graph.json()
-    assert len(payload["nodes"]) == 13
+    assert len(payload["nodes"]) == 14
     assert any(edge["relation"] == "confirms" for edge in payload["edges"])
 
     detail = client.get("/api/experiments/2026-08-02-006")
