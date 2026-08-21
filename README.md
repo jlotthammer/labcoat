@@ -19,6 +19,25 @@ Both modes use the same parser, validation, live watcher, HTTP/SSE service, and 
 - **Map-like lineage navigation** — `−`, `+`, Fit, explicit **Pan** mode, `⌘/Ctrl + drag` pan shortcut, pointer-anchored pinch or `⌘/Ctrl + wheel` zoom, hover previews, and click-to-select navigation.
 - **Live ingestion** — edits and new notes appear without a restart; malformed in-progress writes never replace the last valid graph.
 
+## Install on another host
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/jlotthammer/labcoat/main/scripts/install.sh | bash
+```
+
+Adds the marketplace, installs the plugin at its pinned tag, and verifies the
+result by running it. The plugin carries the skill, the vendored scripts, and the
+hooks that enforce them, so nothing needs adding to `settings.json`.
+
+Note validation reads YAML frontmatter, so it needs `uv` or a system PyYAML; the
+script offers to install `uv` rather than doing it silently, and annotations need
+neither. `--with-cli` additionally installs the `labcoat` command for `serve` and
+`export`, which the hooks do not use. `--check` verifies an existing install
+without changing anything.
+
+The bootstrap URL points at `main` on purpose: the script is fetched from the
+branch, but the plugin it installs comes from the pinned release tag.
+
 ## Included Labcoat skill
 
 The canonical agent skill ships with the repository at:
