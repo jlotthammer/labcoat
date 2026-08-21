@@ -145,6 +145,17 @@
     try {
       const state = await invoke("desktop_state");
       renderRecents(state.recent_repositories || []);
+
+      // Acting on the preference is what makes the menu toggle mean something.
+      // Guarded on backend_ready and availability so a stale or unreachable
+      // path leaves the user at the launcher instead of a failed auto-open.
+      if (state.reopen_last_repository && !state.active_repository) {
+        const target = (state.recent_repositories || []).find((repo) => repo.available);
+        if (target) {
+          openPath(target.path, target.name);
+          return;
+        }
+      }
       if (state.last_error) showError(state.last_error);
       if (!state.backend_ready) {
         status.textContent = "Preparing Labcoat…";
