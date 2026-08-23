@@ -83,6 +83,24 @@ Prefer the smallest experiment that discriminates among competing explanations.
 
 If multiple variables form one inseparable intervention, say so. Do not later attribute the result to one component.
 
+### Performance experiments: threshold the cost, measure the speedup
+
+Never write a decision rule like "keep if ≥20% faster" when that number came from
+taste rather than a requirement — it is invented, and it decides for you. Gate on
+cost instead: readability, correctness, a second code path, a new invariant
+someone has to maintain. Report the speedup with its uncertainty; a 5% claim from
+one run is not a 5% win.
+
+Magnitude is a counterweight, not a gate. Costing nothing owes nothing — 5%
+faster and still obvious is worth keeping. Costing comprehensibility owes a large
+measured win, and must name the specific thing that got worse. A package-wide
+refactor for 5% is a bad trade however real the 5% is.
+
+A numeric threshold is legitimate when it comes from a requirement rather than
+from preference: "does this reach the 2x needed for the latency budget?" is a
+prespecified gate because the budget exists independently of the experiment. State
+where the number came from, so a reader can tell the two apart.
+
 ## Create the experiment record
 
 For every new experiment, start from `templates/experiment-note.md`. Populate its frontmatter and pre-experiment sections before meaningful execution begins. Do not invent a parallel note format.
