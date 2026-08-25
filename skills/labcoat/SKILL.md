@@ -156,6 +156,30 @@ Be clear about what this buys: it makes backfilling costly and auditable, not
 impossible. Someone determined to fake pre-registration still can. The point is
 that honest work leaves proof and dishonest work leaves a trace.
 
+### Keeping notes out of a published repository
+
+A published package should not carry its experiment history, but gitignoring
+`notes/` removes the only thing that proves pre-registration: an ignored file
+cannot be committed `ACTIVE` first.
+
+Give the notes their own repository and symlink them in:
+
+```bash
+git init ../<project>-experiments && mkdir ../<project>-experiments/notes
+mv notes/* ../<project>-experiments/notes/ 2>/dev/null; rmdir notes
+ln -s ../<project>-experiments/notes notes
+echo notes >> .gitignore     # no trailing slash: a symlink is not a directory to git
+```
+
+Notes stay committable, in their own history, and never enter the package
+repository. Commit the note there — `cd $(dirname $(readlink -f notes))` —
+under the same two-commit rule.
+
+The vendored scripts resolve the symlink and ask the notes repository about
+ordering and ownership, so run them from either root. Before 0.8.7 they asked
+the production repository, which reports no history for an ignored path: that
+read as "nothing to check" and passed every note vacuously.
+
 ## Experiment boundary
 
 Create one note when a hypothesis/question is tested and the attempt produces evidence, including informative failure.

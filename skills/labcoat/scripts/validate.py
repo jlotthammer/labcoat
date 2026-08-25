@@ -100,6 +100,53 @@ def check_note(note: _notes.Note, corpus: _notes.Corpus, root: Path) -> list[str
     return problems
 
 
+def notes_git_root(root: Path) -> tuple[Path, str]:
+    """The repository that actually tracks the notes, and how it was found.
+
+    A production repository commonly keeps experiment history out of the
+    published package by symlinking `notes/` at a separate repository and
+    ignoring the name locally. Ordering and ownership must then be asked of that
+    repository: asking the production one returns nothing, which previously read
+    as "no history to check" and passed vacuously.
+    """
+    notes = root / "notes"
+    if not notes.exists():
+        return root, "same"
+    resolved = notes.resolve()
+    try:
+        resolved.relative_to(root.resolve())
+        inside = True
+    except ValueError:
+        inside = False
+    if inside:
+        return root, "same"
+    try:
+        found = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=resolved,
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return root, "same"
+    if found.returncode != 0 or not found.stdout.strip():
+        # Symlinked somewhere that is not a repository at all: the ordering proof
+        # cannot exist, and saying so beats passing silently.
+        return root, "unversioned"
+    return Path(found.stdout.strip()), "linked"
+
+
+def has_commits(root: Path) -> bool:
+    try:
+        found = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, timeout=20
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return found.returncode == 0
+
+
 def check_preregistration(note: _notes.Note, root: Path) -> list[str]:
     """Was the note committed ACTIVE before it was completed?
 
@@ -110,18 +157,35 @@ def check_preregistration(note: _notes.Note, root: Path) -> list[str]:
     """
     if str(note.frontmatter.get("state", "")) not in {"COMPLETE", "ABANDONED"}:
         return []
+
+    git_root, layout = notes_git_root(root)
+    if layout == "unversioned":
+        return [
+            "pre-registration cannot be checked: notes/ points outside this repository "
+            "at something that is not a git repository, so no ordering evidence exists"
+        ]
+    # Paths are relative to whichever repository tracks the notes.
+    relative = str(note.path.resolve().relative_to(git_root.resolve()))
+
     try:
         revisions = subprocess.run(
-            ["git", "log", "--format=%H", "--reverse", "--", note.relative],
-            cwd=root,
+            ["git", "log", "--format=%H", "--reverse", "--", relative],
+            cwd=git_root,
             capture_output=True,
             text=True,
             timeout=20,
         )
     except (OSError, subprocess.SubprocessError):
         return []
-    if revisions.returncode != 0 or not revisions.stdout.strip():
-        return []
+    if revisions.returncode != 0:
+        return []  # not a git repository at all
+    if not revisions.stdout.strip():
+        if not has_commits(git_root):
+            return []  # a repository with no commits yet cannot evidence anything
+        return [
+            f"pre-registration unproven: {relative} has no commit history in "
+            f"{git_root}, so it was never committed ACTIVE before completion"
+        ]
     commits = revisions.stdout.split()
     if len(commits) < 2:
         return [
@@ -129,8 +193,8 @@ def check_preregistration(note: _notes.Note, root: Path) -> list[str]:
             "hypothesis and its result landed together (squash-merge also does this)"
         ]
     first = subprocess.run(
-        ["git", "show", f"{commits[0]}:{note.relative}"],
-        cwd=root,
+        ["git", "show", f"{commits[0]}:{relative}"],
+        cwd=git_root,
         capture_output=True,
         text=True,
     )
@@ -167,12 +231,13 @@ def suspect_directions(corpus: _notes.Corpus) -> list[str]:
 def modified_notes(root: Path) -> set[str] | None:
     """Notes changed in the working tree. Ownership follows worktree isolation."""
     try:
+        git_root, _ = notes_git_root(root)
         status = subprocess.run(
             # --untracked-files=all matters: plain porcelain collapses an
             # untracked directory to "?? notes/", so a brand-new note would be
             # invisible here and silently skip validation.
             ["git", "status", "--porcelain", "--untracked-files=all", "--", "notes"],
-            cwd=root,
+            cwd=git_root,
             capture_output=True,
             text=True,
             timeout=20,
