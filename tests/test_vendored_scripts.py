@@ -333,6 +333,10 @@ VERSION_SOURCES = {
     "desktop/src-tauri/tauri.conf.json": r'"version":\s*"([^"]+)"',
     "pyproject.toml": r'^version\s*=\s*"([^"]+)"',
     "src/labcoat/app.py": r'version="([^"]+)"',
+    # The lock files carry the version too, and nothing regenerates them on a
+    # version-only bump -- they sat three releases behind before this line.
+    "uv.lock": r'^name = "labcoat"\nversion = "([^"]+)"',
+    "desktop/src-tauri/Cargo.lock": r'^name = "labcoat-desktop"\nversion = "([^"]+)"',
 }
 
 
