@@ -53,6 +53,8 @@ ROLES = (
     "analysis",
     "interface",
 )
+PREREGISTERED_CLASSES = frozenset({"CONFIRMATORY", "REPRODUCTION"})
+
 EXECUTED_EVIDENCE_KINDS = frozenset(
     {"results", "log", "profile", "trace", "checkpoint", "generated-data"}
 )

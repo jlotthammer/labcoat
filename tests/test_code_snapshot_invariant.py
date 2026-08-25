@@ -169,8 +169,8 @@ def test_preregistration_is_checked_from_the_production_root(tmp_path: Path):
     subprocess.run(["git", "commit", "-qm", "landed complete in one commit"], cwd=experiments, check=True)
 
     finished = run_validate(prod)
-    assert finished.returncode == 1, "a single-commit note must be caught from either root"
-    assert "single commit" in finished.stdout
+    assert "single commit" in finished.stdout, "must be seen from either root"
+    assert finished.returncode == 0, "advisory: nothing can retroactively fix it"
 
 
 def test_uncommitted_note_is_not_silently_accepted(tmp_path: Path):
@@ -181,8 +181,8 @@ def test_uncommitted_note_is_not_silently_accepted(tmp_path: Path):
     (experiments / "notes" / "2026-08-25" / "x.md").write_text(COMPLETE_NOTE)
 
     finished = run_validate(prod)
-    assert finished.returncode == 1
     assert "never committed ACTIVE" in finished.stdout
+    assert finished.returncode == 0
 
 
 def test_properly_preregistered_note_passes_from_the_production_root(tmp_path: Path):
@@ -227,5 +227,41 @@ def test_notes_symlinked_outside_any_repository_is_reported(tmp_path: Path):
     (plain / "notes" / "2026-08-25" / "x.md").write_text(COMPLETE_NOTE)
 
     finished = run_validate(prod)
-    assert finished.returncode == 1
     assert "not a git repository" in finished.stdout
+    assert finished.returncode == 0
+
+
+def test_preregistration_never_fails_the_exit_code(tmp_path: Path):
+    """The gate must keep blocking on fixable things and stop blocking on this.
+
+    A turn that cannot end until a past commit ordering changes cannot end at
+    all, and the only escape would be rewriting history to manufacture the very
+    evidence the check exists to provide.
+    """
+    prod, experiments = split_layout(tmp_path)
+    (experiments / "notes" / "2026-08-25" / "x.md").write_text(COMPLETE_NOTE)
+    subprocess.run(["git", "add", "-A"], cwd=experiments, check=True)
+    subprocess.run(["git", "commit", "-qm", "one commit"], cwd=experiments, check=True)
+
+    assert run_validate(prod, "--active-only").returncode == 0
+
+    # ...while a fixable defect in the same note still fails.
+    (experiments / "notes" / "2026-08-25" / "x.md").write_text(
+        COMPLETE_NOTE.replace("outcome: SUPPORTED", "outcome: WRONG")
+    )
+    assert run_validate(prod).returncode == 1
+
+
+def test_exploratory_notes_are_not_asked_to_prespecify(tmp_path: Path):
+    """Exploration has no prespecified hypothesis to protect, so the advisory
+    would only be noise -- and noise is what teaches people to ignore warnings."""
+    prod, experiments = split_layout(tmp_path)
+    (experiments / "notes" / "2026-08-25" / "x.md").write_text(
+        COMPLETE_NOTE.replace("class: CONFIRMATORY", "class: EXPLORATORY")
+    )
+    subprocess.run(["git", "add", "-A"], cwd=experiments, check=True)
+    subprocess.run(["git", "commit", "-qm", "one commit"], cwd=experiments, check=True)
+
+    finished = run_validate(prod)
+    assert "pre-registration" not in finished.stdout
+    assert finished.returncode == 0

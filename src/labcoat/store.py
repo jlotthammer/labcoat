@@ -12,6 +12,7 @@ from .models import (
     GraphNode,
 )
 from .parser import NoteParseError, parse_note
+from .preregistration import derive
 
 
 class LabcoatValidationError(ValueError):
@@ -28,6 +29,7 @@ class LabcoatStore:
         self.directions = self._build_directions()
         self.files = self._build_files()
         self._warnings: list[str] | None = None
+        self._preregistration: dict[str, bool | None] | None = None
 
     @classmethod
     def load(cls, repository_root: Path | str) -> "LabcoatStore":
@@ -123,6 +125,20 @@ class LabcoatStore:
             self._warnings = self._build_warnings()
         return self._warnings
 
+    @property
+    def preregistration(self) -> dict[str, bool | None]:
+        """Experiment id -> was the hypothesis committed before the result.
+
+        Lazy for the same reason `warnings` is: it shells out to git, and the
+        UI bootstrap should not wait on it.
+        """
+        if self._preregistration is None:
+            self._preregistration = derive(
+                self.repository_root / "notes",
+                {n.id: self.repository_root / n.note_path for n in self.experiments},
+            )
+        return self._preregistration
+
     def _build_warnings(self) -> list[str]:
         warnings: list[str] = []
         for note in self.experiments:
@@ -175,11 +191,14 @@ class LabcoatStore:
         ]
         return LabcoatGraph(nodes=nodes, edges=edges, directions=self.directions)
 
-    def export(self, *, include_warnings: bool = True) -> LabcoatExport:
+    def export(self, *, include_derived: bool = True) -> LabcoatExport:
+        """`include_derived=False` omits everything that shells out or touches
+        the filesystem, which is what the UI bootstrap wants."""
         return LabcoatExport(
             repository_root=str(self.repository_root),
             experiments=self.experiments,
             graph=self.graph(),
             files=self.files,
-            validation_warnings=self.warnings if include_warnings else [],
+            validation_warnings=self.warnings if include_derived else [],
+            preregistration=self.preregistration if include_derived else {},
         )

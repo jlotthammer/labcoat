@@ -21,6 +21,7 @@ const state = {
   suppressClickUntil: 0,
   timelineOrder: 'asc',
   annotations: {},
+  preregistration: {},
   annotationsInFlight: new Set(),
 };
 
@@ -482,6 +483,31 @@ function collapsible(title, markdown, {open = false} = {}) {
     + `<div class="markdown-body">${renderMarkdown(markdown)}</div></details>`;
 }
 
+// Pre-registration is meaningful only where a hypothesis was prespecified;
+// exploratory work has none to protect. Mirrors PREREGISTERED_CLASSES.
+const PREREGISTERED_CLASSES = new Set(['CONFIRMATORY', 'REPRODUCTION']);
+
+async function loadPreregistration() {
+  // Deferred off the first paint: the server walks git history to answer it.
+  try {
+    const response = await fetch('/api/preregistration', {cache:'no-store'});
+    if (!response.ok) return;
+    state.preregistration = (await response.json()).preregistration || {};
+  } catch (problem) {
+    return;  // an absent mark is not a claim either way
+  }
+  const current = experimentById(state.selected);
+  if (current) renderInspector(current);
+}
+
+function preregistrationBadge(e) {
+  if (!PREREGISTERED_CLASSES.has(e.class)) return '';
+  const known = state.preregistration[e.id];
+  if (known === true) return badge('pre-registered', 'outcome-SUPPORTED');
+  if (known === false) return badge('not pre-registered', 'outcome-REJECTED');
+  return '';  // null/undefined: unknowable, which is not the same as "no"
+}
+
 async function loadAnnotations(id) {
   // Agents append replies directly to disk, so this is refetched on every
   // selection rather than cached: the alternative is a cache whose only
@@ -574,7 +600,7 @@ function renderOverviewTab(e) {
   return `
     <div class="inspector-content">
       <section class="inspector-section emphasis-section">
-        <h3>Question</h3>
+        <div class="section-title-row"><h3>Question</h3>${preregistrationBadge(e)}</div>
         <div class="markdown-body">${renderMarkdown(sectionText(e, 'Hypothesis'))}</div>
       </section>
       <section class="inspector-section">
@@ -1196,6 +1222,7 @@ async function refreshLabcoat() {
     els.inspector.innerHTML = '<div class="inspector-placeholder"><div class="placeholder-mark">↗</div><h2>Inspect an experiment</h2><p>The previously selected experiment is no longer present in the current valid Labcoat history.</p></div>';
   }
 
+  loadPreregistration();
   renderStats();
   renderLegend();
   render();

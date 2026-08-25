@@ -46,6 +46,21 @@ def test_executed_evidence_kinds_match():
     assert _notes.EXECUTED_EVIDENCE_KINDS == models.EXECUTED_EVIDENCE_KINDS
 
 
+def test_preregistered_classes_match():
+    assert _notes.PREREGISTERED_CLASSES == models.PREREGISTERED_CLASSES
+
+
+def test_the_frontend_mirrors_preregistered_classes():
+    """A third copy, because the badge decides what a human sees. Same rule."""
+    import re
+
+    source = (ROOT / "src" / "labcoat" / "static" / "app.js").read_text()
+    match = re.search(r"PREREGISTERED_CLASSES = new Set\(\[([^\]]*)\]\)", source)
+    assert match, "the frontend no longer declares PREREGISTERED_CLASSES"
+    mirrored = {piece.strip().strip("'\"") for piece in match.group(1).split(",") if piece.strip()}
+    assert mirrored == models.PREREGISTERED_CLASSES
+
+
 def test_exit_code_contract_is_explicit():
     """Callers distinguish invalid from unrunnable by code alone, so pin the values."""
     assert (_notes.EXIT_OK, _notes.EXIT_INVALID, _notes.EXIT_UNAVAILABLE) == (0, 1, 2)

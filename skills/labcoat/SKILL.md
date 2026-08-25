@@ -156,6 +156,24 @@ Be clear about what this buys: it makes backfilling costly and auditable, not
 impossible. Someone determined to fake pre-registration still can. The point is
 that honest work leaves proof and dishonest work leaves a trace.
 
+### A missed pre-registration cannot be repaired
+
+Once a result exists, nothing can commit its hypothesis ahead of it. So a note
+that lands in one commit is marked "not pre-registered" permanently, in the app
+and in `validate.py`'s warnings, derived from git rather than declared in
+frontmatter.
+
+Do not rewrite history to clear that mark. Rebasing an `ACTIVE` commit ahead of
+the result makes the note indistinguishable from one you actually pre-registered
+— which spends the only thing this record is for. The value of the corpus is
+being able to tell, later, which of your own conclusions were predicted and
+which were pattern-matched after the fact. Manufacture that once and the answer
+is untrustworthy everywhere, including for the notes where you were honest.
+
+The mark is not a failure to fix. It is a true statement about weaker evidence,
+and it is supposed to stay. If the question still matters, pre-register a new
+note now and link the old one as a parent.
+
 ### Keeping notes out of a published repository
 
 A published package should not carry its experiment history, but gitignoring
@@ -376,10 +394,13 @@ uv run <skill-directory>/scripts/validate.py --active-only
 ```
 
 Exit 0 valid, 1 invalid, 2 could not check. It checks field vocabularies, that
-parent ids resolve, that artifact paths exist or carry a digest, that a decision
-implies a code snapshot, and that pre-registration ordering holds in git. It is
-vendored with this skill so it works without the `labcoat` application
-installed.
+parent ids resolve, that artifact paths exist or carry a digest, and that a
+decision implies a code snapshot. It is vendored with this skill so it works
+without the `labcoat` application installed.
+
+Pre-registration is reported as a warning and never fails the exit code. It is
+the one finding no one can act on: by the time it can be evaluated, the ordering
+it describes is already fixed. Do not try to clear it — see below.
 
 Completion is evidence-based, not confidence-based.
 

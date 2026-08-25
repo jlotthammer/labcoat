@@ -104,7 +104,7 @@ def test_missing_file_warnings_are_lazy(monkeypatch):
     assert calls == 0
     _ = store.graph()
     assert calls == 0
-    _ = store.export(include_warnings=False)
+    _ = store.export(include_derived=False)
     assert calls == 0
     _ = store.warnings
     assert calls == 1
