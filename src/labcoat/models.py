@@ -18,6 +18,11 @@ def is_uri(path: str) -> bool:
 
 # Artifact kinds that assert code was executed, and therefore require a
 # reconstructible code snapshot regardless of repository decision.
+# Classes for which pre-registration is a meaningful claim. Exploratory work has
+# no prespecified hypothesis to protect, so demanding one of it only trains
+# people to ignore the warning.
+PREREGISTERED_CLASSES = frozenset({"CONFIRMATORY", "REPRODUCTION"})
+
 EXECUTED_EVIDENCE_KINDS = frozenset(
     {"results", "log", "profile", "trace", "checkpoint", "generated-data"}
 )
@@ -202,3 +207,5 @@ class LabcoatExport(BaseModel):
     graph: LabcoatGraph
     files: dict[str, list[FileHistoryItem]]
     validation_warnings: list[str] = Field(default_factory=list)
+    # Derived from git, never from frontmatter. None = unknowable, not "no".
+    preregistration: dict[str, bool | None] = Field(default_factory=dict)

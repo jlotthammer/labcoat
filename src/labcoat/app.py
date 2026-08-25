@@ -70,7 +70,7 @@ def create_app(
         finally:
             await live.stop()
 
-    app = FastAPI(title="Labcoat", version="0.8.7", lifespan=lifespan)
+    app = FastAPI(title="Labcoat", version="0.8.8", lifespan=lifespan)
     app.state.live = live
 
     def store():
@@ -164,11 +164,17 @@ def create_app(
         # Initial UI bootstrap intentionally skips filesystem existence warnings.
         # Missing code/artifact references are advisory and can be expensive on
         # networked repositories; structural note/lineage validation already ran.
-        return store().export(include_warnings=False).model_dump(mode="json", by_alias=True)
+        return store().export(include_derived=False).model_dump(mode="json", by_alias=True)
 
     @app.get("/api/warnings")
     def warnings():
         return {"warnings": store().warnings}
+
+    @app.get("/api/preregistration")
+    def preregistration():
+        # Deferred like warnings: it walks git history, and the answer is a mark
+        # on the note rather than anything the first paint needs.
+        return {"preregistration": store().preregistration}
 
     @app.get("/api/source-link")
     def source_link(path: str, editor: str = "vscode"):

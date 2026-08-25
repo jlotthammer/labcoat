@@ -150,12 +150,21 @@ def has_commits(root: Path) -> bool:
 def check_preregistration(note: _notes.Note, root: Path) -> list[str]:
     """Was the note committed ACTIVE before it was completed?
 
+    Advisory, never a failure. By the time this can be evaluated the answer is
+    already fixed -- nothing can retroactively commit a hypothesis ahead of a
+    result it already has -- so failing here would block on a fact no one can
+    act on, and the only way out would be rewriting history to manufacture the
+    very evidence the check exists to provide. It is reported and displayed on
+    the note instead, permanently.
+
     The anchor is the note's own commit pair, not an artifacts directory: the
     schema supports external-only evidence, so an artifacts commit may never
     exist. Absent history is a warning, not a failure -- a first experiment in a
     fresh repository cannot satisfy a rule about its own past.
     """
     if str(note.frontmatter.get("state", "")) not in {"COMPLETE", "ABANDONED"}:
+        return []
+    if str(note.frontmatter.get("class", "")) not in _notes.PREREGISTERED_CLASSES:
         return []
 
     git_root, layout = notes_git_root(root)
@@ -266,7 +275,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Only notes modified in the working tree (the ones this worker owns)",
     )
-    parser.add_argument("--skip-preregistration", action="store_true")
+    parser.add_argument(
+        "--skip-preregistration",
+        action="store_true",
+        help="Suppress the pre-registration advisory (it never affects the exit code)",
+    )
     args = parser.parse_args(argv)
 
     root = Path(args.repository).resolve()
@@ -291,14 +304,16 @@ def main(argv: list[str] | None = None) -> int:
             return _notes.fail_unavailable("git is unavailable, so ownership cannot be determined")
         targets = [n for n in corpus.notes if n.relative in owned]
 
+    advisories: list[str] = []
     for note in targets:
-        found = check_note(note, corpus, root)
+        problems += [f"{note.relative}: {p}" for p in check_note(note, corpus, root)]
         if not args.skip_preregistration:
-            found += check_preregistration(note, root)
-        problems += [f"{note.relative}: {problem}" for problem in found]
+            advisories += [
+                f"{note.relative}: {a}" for a in check_preregistration(note, root)
+            ]
 
     # Warnings never change the exit code: the contract reserves 1 for invalid.
-    for warning in suspect_directions(corpus):
+    for warning in advisories + suspect_directions(corpus):
         print(f"warning: {warning}")
 
     if problems:

@@ -24,6 +24,7 @@ plugin is installed.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -110,6 +111,26 @@ def unavailable_notice(problem: str) -> str:
     )
 
 
+def already_blocked_this_turn() -> bool:
+    """True when this Stop hook is the reason the agent is still running.
+
+    Claude Code sets `stop_hook_active` for exactly this purpose. Blocking once
+    puts the problem in the agent's context, which is the entire guarantee;
+    blocking again on something it cannot resolve wedges the session, and a
+    wedged session makes disabling the plugin the rational response -- trading a
+    gate that sometimes nags for no gate at all.
+
+    Read only in gate mode: `inject` runs on paths where stdin belongs to
+    someone else (a `curl | bash` installer, a terminal).
+    """
+    try:
+        if sys.stdin is None or sys.stdin.isatty():
+            return False
+        return bool(json.loads(sys.stdin.read() or "{}").get("stop_hook_active"))
+    except (ValueError, OSError):
+        return False
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="labcoat-annotations-hook")
     parser.add_argument("--mode", choices=("inject", "gate"), required=True)
@@ -164,6 +185,17 @@ def main(argv: list[str] | None = None) -> int:
         print(notice)
     if not blockers:
         return 0
+
+    if already_blocked_this_turn():
+        # Said once already. Repeat it to stdout so it stays in context, but let
+        # the turn end: whatever it is, this agent could not clear it.
+        print(
+            "\n\n".join(blockers)
+            + "\n\nStill outstanding after a previous block. Allowing the turn to "
+            "end so the session is not wedged -- report this to the user."
+        )
+        return 0
+
     print("\n\n".join(blockers), file=sys.stderr)
     return 2
 

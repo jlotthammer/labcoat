@@ -371,3 +371,50 @@ def test_get_exposes_replies_alongside_resolved(repo: Path):
     assert payload["open"] == []
     assert payload["resolved"][0]["replies"][0]["action"] == "applied"
     assert payload["blocks_completion"] is False
+
+
+# --- the gate must not wedge a session ----------------------------------------
+
+
+def run_gate(repo: Path, stdin: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(HOOK), "--mode", "gate"],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        env={"HOME": os.environ["HOME"], "PATH": "/usr/bin:/bin",
+             "CLAUDE_PROJECT_DIR": str(repo), "PYTHONPATH": str(ROOT / "src")},
+    )
+
+
+def test_gate_blocks_the_first_time(repo: Path):
+    A.append_annotation(repo, EXPERIMENT, "answer me", scope="protocol")
+
+    finished = run_gate(repo, json.dumps({"stop_hook_active": False}))
+    assert finished.returncode == 2
+    assert "answer me" in finished.stderr
+
+
+def test_gate_relents_once_it_has_already_blocked(repo: Path):
+    """Claude Code sets stop_hook_active so a hook cannot wedge a session.
+
+    Blocking once puts the problem in context, which is the whole guarantee.
+    Blocking on something the agent cannot resolve -- a pre-registration that
+    can no longer be performed, say -- would leave disabling the plugin as the
+    only exit, trading an occasional nag for no enforcement at all.
+    """
+    A.append_annotation(repo, EXPERIMENT, "answer me", scope="protocol")
+
+    finished = run_gate(repo, json.dumps({"stop_hook_active": True}))
+    assert finished.returncode == 0
+    # Still said out loud, just no longer blocking.
+    assert "answer me" in finished.stdout
+    assert "report this to the user" in finished.stdout
+
+
+def test_gate_blocks_when_stdin_carries_nothing(repo: Path):
+    """Absent input must not be read as 'already blocked'."""
+    A.append_annotation(repo, EXPERIMENT, "answer me", scope="protocol")
+
+    assert run_gate(repo, "").returncode == 2
+    assert run_gate(repo, "not json at all").returncode == 2
