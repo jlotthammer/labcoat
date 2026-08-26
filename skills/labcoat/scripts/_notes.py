@@ -252,7 +252,7 @@ def _relative(path: Path, root: Path) -> str:
         return str(path)
 
 
-def _read_jsonl(path: Path, root: Path) -> tuple[list[dict], list[dict]]:
+def _read_jsonl(path: Path, root: Path) -> tuple[list[tuple[int, dict]], list[dict]]:
     if not path.is_file():
         return [], []
     records: list[dict] = []
@@ -272,7 +272,7 @@ def _read_jsonl(path: Path, root: Path) -> tuple[list[dict], list[dict]]:
         if not isinstance(record, dict):
             malformed.append({"path": _relative(path, root), "line": number, "reason": "expected a JSON object"})
             continue
-        records.append(record)
+        records.append((number, record))
     return records, malformed
 
 
@@ -302,11 +302,27 @@ def read_annotations(repository_root: Path | str) -> list[dict]:
         raw, malformed = _read_jsonl(directory / f"{experiment_id}{ANNOTATION_SUFFIX}", root)
         replies, bad = _read_jsonl(directory / f"{experiment_id}{REPLY_SUFFIX}", root)
         malformed += bad
-        replied = {str(r.get("annotation_id")) for r in replies if r.get("annotation_id")}
-        open_items = [
-            r for r in raw
-            if isinstance(r.get("id"), str) and r["id"] and r["id"] not in replied
-        ]
+        replied = {
+            str(r.get("annotation_id")) for _, r in replies if r.get("annotation_id")
+        }
+        # A record with no usable id was being filtered out here and reported
+        # nowhere, so the hook -- the half that actually enforces the rule --
+        # silently dropped guidance the app flags as malformed.
+        annotation_file = directory / f"{experiment_id}{ANNOTATION_SUFFIX}"
+        open_items = []
+        for number, record in raw:
+            identifier = record.get("id")
+            if not isinstance(identifier, str) or not identifier:
+                malformed.append(
+                    {
+                        "path": _relative(annotation_file, root),
+                        "line": number,
+                        "reason": "missing id",
+                    }
+                )
+                continue
+            if identifier not in replied:
+                open_items.append(record)
         if open_items or malformed:
             result.append(
                 {

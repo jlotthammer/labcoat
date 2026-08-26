@@ -90,13 +90,10 @@ impl BackendProcess {
     pub async fn open_repository(
         &mut self,
         repository: &Path,
+        profile: &str,
     ) -> Result<RepositoryReady, BackendRequestError> {
         let request_id = REQUEST_COUNTER.fetch_add(1, Ordering::Relaxed).to_string();
-        self.write_command(json!({
-            "command": "open",
-            "request_id": request_id,
-            "repository": repository.to_string_lossy(),
-        }))?;
+        self.write_command(open_command(&request_id, repository, profile))?;
 
         let result = tokio::time::timeout(READY_TIMEOUT, async {
             let mut stderr = String::new();
@@ -254,31 +251,38 @@ fn with_stderr(message: impl Into<String>, stderr: &str) -> String {
     }
 }
 
-/// Poll interval and debounce for a named profile. These must be decided before
-/// the backend is spawned, which is why the Tauri store owns the preference
-/// rather than the backend.
-pub fn reload_timings(profile: &str) -> (&'static str, &'static str) {
+/// Poll interval and debounce for a named profile.
+pub fn reload_timings(profile: &str) -> (f64, f64) {
     match profile {
-        "responsive" => ("0.15", "0.06"),
-        "network" => ("1.5", "0.4"),
-        _ => ("0.35", "0.12"),
+        "responsive" => (0.15, 0.06),
+        "network" => (1.5, 0.4),
+        _ => (0.35, 0.12),
     }
 }
 
-fn desktop_args(profile: &str) -> Vec<OsString> {
+/// The `open` payload. Timings travel per repository rather than as spawn
+/// arguments: the host process is started once and reused for the app's whole
+/// lifetime, so a spawn argument froze the preference at first launch and the
+/// menu appeared to do nothing. Each repository server is built per `open`,
+/// which is the scope where the choice is actually still open.
+fn open_command(request_id: &str, repository: &Path, profile: &str) -> serde_json::Value {
     let (poll, debounce) = reload_timings(profile);
-    // No --port: the host binds an ephemeral port per repository and reports it.
-    vec![
-        OsString::from("--host"),
-        OsString::from("127.0.0.1"),
-        OsString::from("--poll-interval"),
-        OsString::from(poll),
-        OsString::from("--reload-debounce"),
-        OsString::from(debounce),
-    ]
+    json!({
+        "command": "open",
+        "request_id": request_id,
+        "repository": repository.to_string_lossy(),
+        "poll_interval": poll,
+        "reload_debounce": debounce,
+    })
 }
 
-fn development_args(profile: &str) -> Vec<OsString> {
+fn desktop_args() -> Vec<OsString> {
+    // No --port: the host binds an ephemeral port per repository and reports it.
+    // No timings: they belong to each repository server, not to the host.
+    vec![OsString::from("--host"), OsString::from("127.0.0.1")]
+}
+
+fn development_args() -> Vec<OsString> {
     let mut args = vec![
         OsString::from("run"),
         OsString::from("--no-sync"),
@@ -286,11 +290,11 @@ fn development_args(profile: &str) -> Vec<OsString> {
         OsString::from("-m"),
         OsString::from("labcoat.desktop_backend"),
     ];
-    args.extend(desktop_args(profile));
+    args.extend(desktop_args());
     args
 }
 
-pub async fn start_backend(app: &AppHandle, profile: &str) -> Result<BackendProcess, String> {
+pub async fn start_backend(app: &AppHandle) -> Result<BackendProcess, String> {
     let dev_mode = std::env::var_os("LABCOAT_DESKTOP_DEV_BACKEND").is_some();
 
     let (mut rx, child) = if dev_mode {
@@ -302,7 +306,7 @@ pub async fn start_backend(app: &AppHandle, profile: &str) -> Result<BackendProc
         let uv = std::env::var_os("LABCOAT_DESKTOP_UV").unwrap_or_else(|| OsString::from("uv"));
         app.shell()
             .command(uv)
-            .args(development_args(profile))
+            .args(development_args())
             .current_dir(project_root)
             .spawn()
             .map_err(|error| format!("failed to start development Labcoat backend: {error}"))?
@@ -310,7 +314,7 @@ pub async fn start_backend(app: &AppHandle, profile: &str) -> Result<BackendProc
         app.shell()
             .sidecar("labcoat-backend")
             .map_err(|error| format!("failed to resolve bundled Labcoat backend: {error}"))?
-            .args(desktop_args(profile))
+            .args(desktop_args())
             .spawn()
             .map_err(|error| format!("failed to start bundled Labcoat backend: {error}"))?
     };
@@ -426,29 +430,41 @@ mod tests {
         assert!(parse_backend_event(b"ordinary log text").is_err());
     }
 
-    fn arg_after(args: &[OsString], flag: &str) -> String {
-        let index = args.iter().position(|a| a == flag).expect("flag not passed");
-        args[index + 1].to_string_lossy().into_owned()
-    }
-
     #[test]
-    fn the_chosen_reload_profile_reaches_the_backend() {
-        // It did not: desktop_args() hardcoded "balanced", so the Live Reload
-        // menu moved its own checkmark and changed nothing else.
-        for (profile, poll) in [("responsive", "0.15"), ("balanced", "0.35"), ("network", "1.5")] {
-            assert_eq!(arg_after(&desktop_args(profile), "--poll-interval"), poll);
+    fn the_chosen_reload_profile_reaches_every_open() {
+        // It reached nothing: desktop_args() hardcoded "balanced". Then it
+        // reached only the first spawn, which outlives every later choice.
+        for (profile, poll, debounce) in [
+            ("responsive", 0.15, 0.06),
+            ("balanced", 0.35, 0.12),
+            ("network", 1.5, 0.4),
+        ] {
+            let payload = open_command("1", Path::new("/tmp/repo"), profile);
+            assert_eq!(payload["poll_interval"], poll);
+            assert_eq!(payload["reload_debounce"], debounce);
         }
     }
 
     #[test]
-    fn development_and_bundled_backends_get_the_same_profile() {
-        let dev = development_args("network");
-        assert_eq!(arg_after(&dev, "--poll-interval"), "1.5");
+    fn an_unknown_profile_falls_back_to_balanced() {
+        let payload = open_command("1", Path::new("/tmp/repo"), "nonsense");
+        assert_eq!(payload["poll_interval"], 0.35);
     }
 
     #[test]
-    fn no_port_is_requested() {
-        // The host owns port selection; passing one was accepted only as a no-op.
-        assert!(!desktop_args("balanced").iter().any(|a| a == "--port"));
+    fn open_carries_the_request_id_and_repository() {
+        let payload = open_command("7", Path::new("/tmp/repo"), "balanced");
+        assert_eq!(payload["command"], "open");
+        assert_eq!(payload["request_id"], "7");
+        assert_eq!(payload["repository"], "/tmp/repo");
+    }
+
+    #[test]
+    fn the_host_gets_no_port_and_no_timings() {
+        // Port is the host's to choose; timings are each repository's.
+        let args = desktop_args();
+        for flag in ["--port", "--poll-interval", "--reload-debounce"] {
+            assert!(!args.iter().any(|a| a == flag), "{flag} should not be a spawn argument");
+        }
     }
 }

@@ -379,3 +379,31 @@ def test_every_version_string_agrees():
 
     distinct = set(found.values())
     assert len(distinct) == 1, f"version strings disagree: {found}"
+
+
+def test_vendored_and_application_readers_agree_on_malformed_annotations(tmp_path):
+    """The hook is the half that enforces the rule, and it silently dropped a
+    record with no usable id -- filtered out of `open`, reported nowhere -- while
+    the application flagged it. Same input, same verdict."""
+    from labcoat import annotations as application
+
+    path = application.annotation_path(tmp_path, "x-1")
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        '{"id":"good","at":"","body":"keep me"}\n'
+        "\n"
+        '{"at":"","body":"no id"}\n'
+        "{ truncated\n"
+    )
+
+    theirs = _notes.read_annotations(tmp_path)[0]
+    ours = application.read_experiment(tmp_path, "x-1")
+
+    # Which line carries which defect, not the order the two passes found them.
+    theirs_found = sorted((m["line"], m["reason"]) for m in theirs["malformed"])
+    ours_found = sorted((m.line, m.reason) for m in ours.malformed)
+    assert theirs_found == ours_found
+    assert [line for line, _ in ours_found] == [3, 4], "line numbers must index the file"
+    assert ours_found[0][1] == "missing id"
+    assert ours_found[1][1].startswith("invalid JSON")
+    assert [r["id"] for r in theirs["open"]] == [a.id for a in ours.open] == ["good"]
