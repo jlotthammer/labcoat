@@ -30,8 +30,6 @@ def _start_host() -> subprocess.Popen[str]:
             "labcoat.desktop_backend",
             "--host",
             "127.0.0.1",
-            "--port",
-            "0",
             "--poll-interval",
             "0.05",
             "--reload-debounce",

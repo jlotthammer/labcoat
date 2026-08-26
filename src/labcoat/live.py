@@ -110,7 +110,6 @@ class LiveLabcoat:
                 {
                     "revision": self.revision,
                     "experiments": len(next_store.experiments),
-                    "warnings_deferred": True,
                 },
             )
         )

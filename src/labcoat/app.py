@@ -70,7 +70,7 @@ def create_app(
         finally:
             await live.stop()
 
-    app = FastAPI(title="Labcoat", version="0.8.9", lifespan=lifespan)
+    app = FastAPI(title="Labcoat", version="0.9.0", lifespan=lifespan)
     app.state.live = live
 
     def store():
@@ -83,8 +83,6 @@ def create_app(
             "ok": True,
             "repository_root": str(current.repository_root),
             "experiments": len(current.experiments),
-            "warnings": [],
-            "warnings_deferred": True,
             "revision": live.revision,
             "reload_error": live.reload_error,
             "live_reload": True,
@@ -176,18 +174,25 @@ def create_app(
         # on the note rather than anything the first paint needs.
         return {"preregistration": store().preregistration}
 
-    @app.get("/api/source-link")
-    def source_link(path: str, editor: str = "vscode"):
-        current = store()
-        candidate = (current.repository_root / path).resolve()
+    def repository_path(path: str) -> Path:
+        """Resolve a repository-relative path, or refuse it.
+
+        One owner for the boundary. This check lived in three routes; the fourth
+        copy is the one that forgets a case, and the copies had already drifted
+        -- only two of them rejected external URIs.
+        """
+        if is_uri(path):
+            raise HTTPException(
+                status_code=400,
+                detail="External artifact URIs are references, not repository paths",
+            )
+        root = store().repository_root
+        candidate = (root / path).resolve()
         try:
-            candidate.relative_to(current.repository_root)
+            candidate.relative_to(root)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail="Path escapes repository") from exc
-        if editor not in {"vscode", "cursor"}:
-            raise HTTPException(status_code=400, detail="Unsupported editor")
-        scheme = "vscode" if editor == "vscode" else "cursor"
-        return {"url": f"{scheme}://file/{quote(str(candidate))}"}
+        return candidate
 
     @app.post("/api/open-in-editor")
     def open_in_editor(path: str, editor: str = "vscode", symbol: str | None = None):
@@ -202,16 +207,9 @@ def create_app(
         validated repo-relative path, so this cannot be used to launch arbitrary
         handlers.
         """
-        current = store()
         if editor not in {"vscode", "cursor"}:
             raise HTTPException(status_code=400, detail="Unsupported editor")
-        if is_uri(path):
-            raise HTTPException(status_code=400, detail="Expected a repository path, not a URI")
-        candidate = (current.repository_root / path).resolve()
-        try:
-            candidate.relative_to(current.repository_root)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail="Path escapes repository") from exc
+        candidate = repository_path(path)
         if not candidate.exists():
             raise HTTPException(status_code=404, detail="Path not found")
 
@@ -237,17 +235,8 @@ def create_app(
 
     @app.get("/api/file")
     def repository_file(path: str):
-        current = store()
-        if is_uri(path):
-            raise HTTPException(
-                status_code=400,
-                detail="External artifact URIs are references, not repository files",
-            )
-        candidate = (current.repository_root / path).resolve()
-        try:
-            candidate.relative_to(current.repository_root)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail="Path escapes repository") from exc
+        root = store().repository_root
+        candidate = repository_path(path)
         # The schema tells authors to record a containing directory rather than
         # enumerating shards, so directories must be browsable, not 404.
         if candidate.is_dir():
@@ -255,7 +244,7 @@ def create_app(
                 (
                     {
                         "name": child.name,
-                        "path": str(child.relative_to(current.repository_root)),
+                        "path": str(child.relative_to(root)),
                         "is_dir": child.is_dir(),
                         "bytes": child.stat().st_size if child.is_file() else None,
                     }

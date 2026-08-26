@@ -36,13 +36,6 @@ pub enum BackendEvent {
         request_id: String,
         message: String,
     },
-    Ready {
-        url: String,
-        repository: String,
-    },
-    Error {
-        message: String,
-    },
 }
 
 #[derive(Debug)]
@@ -272,13 +265,12 @@ pub fn reload_timings(profile: &str) -> (&'static str, &'static str) {
     }
 }
 
-fn desktop_args_with(profile: &str) -> Vec<OsString> {
+fn desktop_args(profile: &str) -> Vec<OsString> {
     let (poll, debounce) = reload_timings(profile);
+    // No --port: the host binds an ephemeral port per repository and reports it.
     vec![
         OsString::from("--host"),
         OsString::from("127.0.0.1"),
-        OsString::from("--port"),
-        OsString::from("0"),
         OsString::from("--poll-interval"),
         OsString::from(poll),
         OsString::from("--reload-debounce"),
@@ -286,11 +278,7 @@ fn desktop_args_with(profile: &str) -> Vec<OsString> {
     ]
 }
 
-fn desktop_args() -> Vec<OsString> {
-    desktop_args_with("balanced")
-}
-
-fn development_args() -> Vec<OsString> {
+fn development_args(profile: &str) -> Vec<OsString> {
     let mut args = vec![
         OsString::from("run"),
         OsString::from("--no-sync"),
@@ -298,11 +286,11 @@ fn development_args() -> Vec<OsString> {
         OsString::from("-m"),
         OsString::from("labcoat.desktop_backend"),
     ];
-    args.extend(desktop_args());
+    args.extend(desktop_args(profile));
     args
 }
 
-pub async fn start_backend(app: &AppHandle) -> Result<BackendProcess, String> {
+pub async fn start_backend(app: &AppHandle, profile: &str) -> Result<BackendProcess, String> {
     let dev_mode = std::env::var_os("LABCOAT_DESKTOP_DEV_BACKEND").is_some();
 
     let (mut rx, child) = if dev_mode {
@@ -314,7 +302,7 @@ pub async fn start_backend(app: &AppHandle) -> Result<BackendProcess, String> {
         let uv = std::env::var_os("LABCOAT_DESKTOP_UV").unwrap_or_else(|| OsString::from("uv"));
         app.shell()
             .command(uv)
-            .args(development_args())
+            .args(development_args(profile))
             .current_dir(project_root)
             .spawn()
             .map_err(|error| format!("failed to start development Labcoat backend: {error}"))?
@@ -322,7 +310,7 @@ pub async fn start_backend(app: &AppHandle) -> Result<BackendProcess, String> {
         app.shell()
             .sidecar("labcoat-backend")
             .map_err(|error| format!("failed to resolve bundled Labcoat backend: {error}"))?
-            .args(desktop_args())
+            .args(desktop_args(profile))
             .spawn()
             .map_err(|error| format!("failed to start bundled Labcoat backend: {error}"))?
     };
@@ -331,11 +319,11 @@ pub async fn start_backend(app: &AppHandle) -> Result<BackendProcess, String> {
         let mut startup_stderr = String::new();
         loop {
             match rx.recv().await {
-                Some(CommandEvent::Stdout(line)) => match parse_backend_event(&line)? {
-                    BackendEvent::HostReady => return Ok::<_, String>(()),
-                    BackendEvent::Error { message } => return Err(message),
-                    _ => {}
-                },
+                Some(CommandEvent::Stdout(line)) => {
+                    if parse_backend_event(&line)? == BackendEvent::HostReady {
+                        return Ok::<_, String>(());
+                    }
+                }
                 Some(CommandEvent::Stderr(line)) => {
                     let text = String::from_utf8_lossy(&line);
                     eprintln!("[labcoat-backend] {text}");
@@ -436,5 +424,31 @@ mod tests {
     #[test]
     fn rejects_non_json_stdout() {
         assert!(parse_backend_event(b"ordinary log text").is_err());
+    }
+
+    fn arg_after(args: &[OsString], flag: &str) -> String {
+        let index = args.iter().position(|a| a == flag).expect("flag not passed");
+        args[index + 1].to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn the_chosen_reload_profile_reaches_the_backend() {
+        // It did not: desktop_args() hardcoded "balanced", so the Live Reload
+        // menu moved its own checkmark and changed nothing else.
+        for (profile, poll) in [("responsive", "0.15"), ("balanced", "0.35"), ("network", "1.5")] {
+            assert_eq!(arg_after(&desktop_args(profile), "--poll-interval"), poll);
+        }
+    }
+
+    #[test]
+    fn development_and_bundled_backends_get_the_same_profile() {
+        let dev = development_args("network");
+        assert_eq!(arg_after(&dev, "--poll-interval"), "1.5");
+    }
+
+    #[test]
+    fn no_port_is_requested() {
+        // The host owns port selection; passing one was accepted only as a no-op.
+        assert!(!desktop_args("balanced").iter().any(|a| a == "--port"));
     }
 }

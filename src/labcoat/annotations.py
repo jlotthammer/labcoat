@@ -169,11 +169,17 @@ def reply_path(repository_root: Path | str, experiment_id: str) -> Path:
     return annotations_dir(repository_root) / f"{experiment_id}{REPLY_SUFFIX}"
 
 
-def _read_lines(path: Path, root: Path) -> tuple[list[dict], list[Malformed]]:
-    """Parse a JSONL file, collecting unreadable lines rather than skipping them."""
+def _read_lines(path: Path, root: Path) -> tuple[list[tuple[int, dict]], list[Malformed]]:
+    """Parse a JSONL file, collecting unreadable lines rather than skipping them.
+
+    Each record carries the line it came from. Callers report defects against it,
+    and a number that counts surviving records instead of file lines points the
+    reader at the wrong line -- losing human input quietly is the exact failure
+    this module exists to prevent.
+    """
     if not path.is_file():
         return [], []
-    records: list[dict] = []
+    records: list[tuple[int, dict]] = []
     malformed: list[Malformed] = []
     try:
         text = path.read_text(encoding="utf-8")
@@ -190,7 +196,7 @@ def _read_lines(path: Path, root: Path) -> tuple[list[dict], list[Malformed]]:
         if not isinstance(record, dict):
             malformed.append(Malformed(_relative(path, root), number, "expected a JSON object"))
             continue
-        records.append(record)
+        records.append((number, record))
     return records, malformed
 
 
@@ -209,7 +215,7 @@ def read_experiment(repository_root: Path | str, experiment_id: str) -> Experime
     raw, bad = _read_lines(annotation_path(root, experiment_id), root)
     malformed.extend(bad)
     annotations: list[Annotation] = []
-    for number, record in enumerate(raw, start=1):
+    for number, record in raw:
         identifier = record.get("id")
         if not isinstance(identifier, str) or not identifier:
             malformed.append(
@@ -228,7 +234,7 @@ def read_experiment(repository_root: Path | str, experiment_id: str) -> Experime
     raw_replies, bad = _read_lines(reply_path(root, experiment_id), root)
     malformed.extend(bad)
     replies: list[Reply] = []
-    for number, record in enumerate(raw_replies, start=1):
+    for number, record in raw_replies:
         target = record.get("annotation_id")
         if not isinstance(target, str) or not target:
             malformed.append(

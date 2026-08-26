@@ -21,6 +21,13 @@ def is_uri(path: str) -> bool:
 # Classes for which pre-registration is a meaningful claim. Exploratory work has
 # no prespecified hypothesis to protect, so demanding one of it only trains
 # people to ignore the warning.
+# The exit-code contract every Labcoat checker answers on, vendored scripts
+# included. Callers distinguish "your notes are wrong" from "I could not look"
+# by code alone, so the two must never be swapped.
+EXIT_OK = 0
+EXIT_INVALID = 1
+EXIT_UNAVAILABLE = 2
+
 PREREGISTERED_CLASSES = frozenset({"CONFIRMATORY", "REPRODUCTION"})
 
 EXECUTED_EVIDENCE_KINDS = frozenset(

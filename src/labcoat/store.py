@@ -16,7 +16,16 @@ from .preregistration import derive
 
 
 class LabcoatValidationError(ValueError):
-    pass
+    """The notes were found and are wrong."""
+
+
+class LabcoatUnavailableError(LabcoatValidationError):
+    """There was nothing to check -- not a Labcoat repository at all.
+
+    A subclass so existing handlers still catch it, but a distinct type because
+    the two mean opposite things to a caller: one says fix your notes, the other
+    says you pointed me somewhere that has none.
+    """
 
 
 class LabcoatStore:
@@ -36,7 +45,7 @@ class LabcoatStore:
         root = Path(repository_root).resolve()
         notes_root = root / "notes"
         if not notes_root.is_dir():
-            raise LabcoatValidationError(f"{root}: expected notes/ directory")
+            raise LabcoatUnavailableError(f"{root}: expected notes/ directory")
 
         notes: list[ExperimentNote] = []
         failures: list[str] = []
@@ -51,7 +60,7 @@ class LabcoatStore:
         if failures:
             raise LabcoatValidationError("Invalid Labcoat notes:\n" + "\n".join(failures))
         if not notes:
-            raise LabcoatValidationError(f"{notes_root}: no Labcoat experiment notes found")
+            raise LabcoatUnavailableError(f"{notes_root}: no Labcoat experiment notes found")
         return cls(root, notes)
 
     def _index_ids(self) -> dict[str, ExperimentNote]:
