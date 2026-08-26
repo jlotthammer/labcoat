@@ -49,6 +49,7 @@ Before changing anything:
 3. Establish repository state and pre-existing changes.
 4. Establish the baseline needed for a valid comparison.
 5. Identify the existing experiment lineage. Do not repeat work because prior evidence is inconvenient to reconstruct.
+6. Note which prior results the current hypothesis would contradict if it holds. See `Conflicting results are a finding`.
 
 Never attribute pre-existing changes to the current experiment.
 
@@ -227,6 +228,50 @@ Multiple parents are allowed.
 Edges belong to the child note. Do not edit an old note merely to add a later child. Labcoat or other tooling can reconstruct children by reverse-indexing parent links.
 
 Semantic clustering may be inferred later, but inferred similarity is never a substitute for explicit causal/reasoning lineage.
+
+## Conflicting results are a finding
+
+When a result disagrees with a related experiment, the disagreement is itself
+evidence and gets recorded. Do not quietly proceed on whichever result is
+convenient, and do not treat the newer one as correct because it is newer:
+recency is not evidence.
+
+First localize the conflict, because the two kinds resolve differently:
+
+- **Observation vs observation** — something differed in what actually ran.
+  Diagnose it before interpreting either result.
+- **Interpretation vs interpretation** — the measurements are compatible and the
+  explanations are not. No re-run is needed; argue it from the recorded evidence.
+
+A prior note is concrete, so check rather than speculate. Its
+`code_snapshot.commit` can be checked out, its `code_refs` read, its
+`summary_metrics` compared name by name and unit by unit, its artifacts verified
+by digest, and its pre-registration seen for what it is.
+
+Candidate causes, cheapest to check first:
+
+1. The metric, unit, or direction is defined differently in the two notes.
+2. The inputs differ, or the data changed under a fixed path.
+3. The prior protocol never recorded something that mattered.
+4. Stochastic variance: too few replicates, unfixed seed, nondeterministic
+   reduction order or kernel selection.
+5. The implementation differed from what the note claims. This is checkable:
+   check out the snapshot and read the code.
+6. Environment drift: dependency, compiler, hardware, thread count.
+7. The prior conclusion outran its evidence — a single run, selection across many
+   comparisons, or an interpretation never pre-registered.
+
+The most common answer is that the two experiments measured different things. The
+next most common is that one of them is wrong.
+
+Record the outcome as a new note linked with `challenges` or `resolves`, stating
+which observation you now believe and why, and what would distinguish the
+remaining explanations. Never edit the prior note to agree with you.
+
+If the evidence does not settle it, say so: `INCONCLUSIVE` with the discrepancy
+described is worth more than a resolution you cannot support. A challenge that
+fails to overturn a prior result is also a finding — say that the prior result
+survived and on what basis.
 
 ## Record code and evidence as navigable references
 
