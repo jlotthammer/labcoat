@@ -116,9 +116,9 @@ def test_missing_file_warnings_are_lazy(monkeypatch):
 
 
 def test_invalid_notes_and_no_notes_are_different_failures(tmp_path: Path):
-    """`labcoat validate` answered 2 ("could not check") for notes it had read
-    and found wrong, while the vendored validate.py answered 1 for the same
-    note. A caller keying on the documented contract inverted the two.
+    """Notes read and found wrong are EXIT_INVALID; an absent corpus is
+    EXIT_UNAVAILABLE. The vendored validate.py answers identically, and a caller
+    keying on the documented contract must not have to know which it ran.
     """
     from labcoat.cli import main
     from labcoat.models import EXIT_INVALID, EXIT_UNAVAILABLE

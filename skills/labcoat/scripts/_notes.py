@@ -305,9 +305,8 @@ def read_annotations(repository_root: Path | str) -> list[dict]:
         replied = {
             str(r.get("annotation_id")) for _, r in replies if r.get("annotation_id")
         }
-        # A record with no usable id was being filtered out here and reported
-        # nowhere, so the hook -- the half that actually enforces the rule --
-        # silently dropped guidance the app flags as malformed.
+        # A record with no usable id is reported, not filtered out: this reader
+        # backs the hook, and unreadable guidance must never vanish quietly.
         annotation_file = directory / f"{experiment_id}{ANNOTATION_SUFFIX}"
         open_items = []
         for number, record in raw:

@@ -7,9 +7,8 @@ Two modes:
   --mode gate     refuse turn completion while the record is unfinished
 
 `gate` answers one question -- may this turn end? -- with two predicates:
-unanswered human annotations, and a note that fails validation. Both existed as
-rules before this hook; only the first was ever enforced, which is precisely the
-asymmetry this closes.
+unanswered human annotations, and a note that fails validation. Both are rules
+the skill states; this is what makes them mechanical rather than advisory.
 
 Install `inject` on `SessionStart` and `UserPromptSubmit`, and `gate` on `Stop`.
 `UserPromptSubmit` is the one that matters most: it is what makes an annotation
@@ -59,11 +58,10 @@ def describe(entries: list[dict]) -> str:
 def query(root: Path) -> tuple[str | None, str]:
     """Return (rendered outstanding text, problem). Exactly one is meaningful.
 
-    Reads the annotation files directly through the vendored reader. It used to
-    shell out to `labcoat annotations`, which meant the hook depended on an
-    application install the plugin does not provide -- and picked whatever
-    `labcoat` happened to be first on PATH, including a dangling console script
-    left behind by an uninstalled package.
+    Reads the annotation files directly through the vendored reader rather than
+    shelling out to `labcoat`: the plugin does not install the application, and
+    resolving a name on PATH can find a dangling console script from an
+    uninstalled package.
     """
     try:
         entries = _notes.read_annotations(root)

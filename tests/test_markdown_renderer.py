@@ -68,8 +68,8 @@ def test_static_assets_contain_no_control_bytes():
 
 
 def test_preregistration_is_loaded_on_both_entry_points():
-    """It shipped wired only into the live-reload path, so the badge appeared
-    only after a note changed on disk -- never on a freshly opened app."""
+    """Wired into only the live-reload path, the badge would appear on a note
+    change and never on a freshly opened app."""
     source = APP_JS.read_text()
     for entry in ("async function init()", "async function refreshLabcoat()"):
         start = source.index(entry)

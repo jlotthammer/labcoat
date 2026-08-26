@@ -56,7 +56,7 @@ def test_the_frontend_mirrors_preregistered_classes():
 
     source = (ROOT / "src" / "labcoat" / "static" / "app.js").read_text()
     match = re.search(r"PREREGISTERED_CLASSES = new Set\(\[([^\]]*)\]\)", source)
-    assert match, "the frontend no longer declares PREREGISTERED_CLASSES"
+    assert match, "the frontend must declare PREREGISTERED_CLASSES"
     mirrored = {piece.strip().strip("'\"") for piece in match.group(1).split(",") if piece.strip()}
     assert mirrored == models.PREREGISTERED_CLASSES
 
@@ -64,8 +64,8 @@ def test_the_frontend_mirrors_preregistered_classes():
 def test_exit_code_contract_is_explicit():
     """Callers distinguish invalid from unrunnable by code alone, so pin the values."""
     assert (_notes.EXIT_OK, _notes.EXIT_INVALID, _notes.EXIT_UNAVAILABLE) == (0, 1, 2)
-    # And the application must answer on the same contract: it used to return
-    # EXIT_UNAVAILABLE for notes it had read and found invalid.
+    # The application answers on the same contract: notes read and found
+    # invalid are EXIT_INVALID, never EXIT_UNAVAILABLE.
     assert (models.EXIT_OK, models.EXIT_INVALID, models.EXIT_UNAVAILABLE) == (
         _notes.EXIT_OK,
         _notes.EXIT_INVALID,
@@ -337,8 +337,8 @@ def test_vendored_annotation_reader_reports_malformed_like_the_app(tmp_path: Pat
 
 
 def test_hook_does_not_shell_out_to_the_labcoat_cli():
-    """It used to, which made it depend on an install the plugin never provides
-    and pick whatever `labcoat` was first on PATH -- including a dangling shim."""
+    """Shelling out would depend on an install the plugin never provides, and
+    would pick whatever `labcoat` is first on PATH -- including a dangling shim."""
     source = (SCRIPTS / "labcoat-stop-hook.py").read_text()
     assert '"annotations"' not in source, "hook must not invoke the CLI's annotations command"
     assert "LABCOAT_BIN" not in source, "no CLI to select any more"
