@@ -1270,6 +1270,7 @@ async function init() {
   fillSelect(els.outcome, ['SUPPORTED','REJECTED','INCONCLUSIVE','BLOCKED']);
   fillSelect(els.klass, ['EXPLORATORY','CONFIRMATORY','REPRODUCTION']);
   fillSelect(els.direction, Object.keys(state.data.graph.directions));
+  loadPreregistration();
   renderStats();
   renderLegend();
   render();
