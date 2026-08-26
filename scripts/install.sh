@@ -117,7 +117,7 @@ fi
 # --- verify ------------------------------------------------------------------
 #
 # Verifying by running the thing, rather than trusting that installation implies
-# working. Every check below failed at least once during development.
+# working.
 
 say "Verifying"
 

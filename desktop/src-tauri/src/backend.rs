@@ -261,10 +261,8 @@ pub fn reload_timings(profile: &str) -> (f64, f64) {
 }
 
 /// The `open` payload. Timings travel per repository rather than as spawn
-/// arguments: the host process is started once and reused for the app's whole
-/// lifetime, so a spawn argument froze the preference at first launch and the
-/// menu appeared to do nothing. Each repository server is built per `open`,
-/// which is the scope where the choice is actually still open.
+/// arguments: the host is started once and reused for the app's whole lifetime,
+/// so only a per-`open` value can reflect a preference changed while it runs.
 fn open_command(request_id: &str, repository: &Path, profile: &str) -> serde_json::Value {
     let (poll, debounce) = reload_timings(profile);
     json!({
@@ -432,8 +430,6 @@ mod tests {
 
     #[test]
     fn the_chosen_reload_profile_reaches_every_open() {
-        // It reached nothing: desktop_args() hardcoded "balanced". Then it
-        // reached only the first spawn, which outlives every later choice.
         for (profile, poll, debounce) in [
             ("responsive", 0.15, 0.06),
             ("balanced", 0.35, 0.12),

@@ -119,8 +119,7 @@ class ExperimentAnnotations:
     def as_payload(self) -> dict:
         """The single wire shape, shared by the CLI and the HTTP API.
 
-        Both consumers previously built this dict independently, which is two
-        representations of one contract and free to drift.
+        One representation of the contract, so the two consumers cannot drift.
         """
         return {
             "experiment_id": self.experiment_id,

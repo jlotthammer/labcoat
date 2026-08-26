@@ -155,9 +155,8 @@ def main(argv: list[str] | None = None) -> int:
                 port=args.port,
             )
             return EXIT_OK
-    # Order matters: the unavailable case is a subclass. Reporting "could not
-    # check" for notes that were read and found wrong is the inversion this
-    # command used to ship -- the vendored validate.py always answered 1 here.
+    # Order matters: the unavailable case is a subclass. Notes that were read
+    # and found wrong are EXIT_INVALID; only an absent corpus is EXIT_UNAVAILABLE.
     except LabcoatUnavailableError as exc:
         print(f"error: {exc}")
         return EXIT_UNAVAILABLE

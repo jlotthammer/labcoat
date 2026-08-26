@@ -70,10 +70,9 @@ def read_control_event(process: subprocess.Popen[str], timeout: float) -> dict[s
 def check_shell_starts(app: Path, seconds: float = 8.0) -> None:
     """Launch the Tauri shell and require that it stays up.
 
-    This test previously exercised only the Python sidecar, so a panic in the
-    shell -- for instance reading plugin state before the plugin is managed --
-    produced a bundle that built, smoke-tested and shipped, then exited 101 the
-    moment a user opened it.
+    Exercising the shell as well as the Python sidecar: a panic in the shell --
+    reading plugin state before the plugin is managed, say -- otherwise yields a
+    bundle that builds and smoke-tests clean, then exits 101 when a user opens it.
     """
     binary = app / "Contents" / "MacOS" / "labcoat-desktop"
     if not binary.is_file():

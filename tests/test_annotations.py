@@ -226,9 +226,8 @@ def load_hook():
 def test_hook_needs_no_labcoat_cli(repo: Path, tmp_path: Path):
     """Annotations are read by the vendored sibling module.
 
-    The hook used to shell out to `labcoat annotations`, which the plugin does
-    not install -- and which resolved to whatever `labcoat` was first on PATH,
-    including a dangling console script from an uninstalled package.
+    Not the `labcoat` CLI: the plugin does not install it, and resolving the
+    name on PATH can find a dangling console script from an uninstalled package.
     """
     A.append_annotation(repo, EXPERIMENT, "try k=17", scope="protocol")
     finished = subprocess.run(
@@ -407,7 +406,7 @@ def test_gate_relents_once_it_has_already_blocked(repo: Path):
 
     finished = run_gate(repo, json.dumps({"stop_hook_active": True}))
     assert finished.returncode == 0
-    # Still said out loud, just no longer blocking.
+    # Still said out loud, without blocking.
     assert "answer me" in finished.stdout
     assert "report this to the user" in finished.stdout
 

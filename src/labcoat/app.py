@@ -177,9 +177,9 @@ def create_app(
     def repository_path(path: str) -> Path:
         """Resolve a repository-relative path, or refuse it.
 
-        One owner for the boundary. This check lived in three routes; the fourth
-        copy is the one that forgets a case, and the copies had already drifted
-        -- only two of them rejected external URIs.
+        The single owner of this boundary: every route that turns caller input
+        into a filesystem path goes through here, so the refusals cannot drift
+        apart.
         """
         if is_uri(path):
             raise HTTPException(
@@ -198,10 +198,10 @@ def create_app(
     def open_in_editor(path: str, editor: str = "vscode", symbol: str | None = None):
         """Hand a repository path to the OS so the editor opens it.
 
-        The frontend used to navigate to a vscode:// URL itself, which works in a
-        browser but not in the desktop shell: the main window runs on this
-        server's origin, so it has no Tauri IPC, and the webview drops an
-        unhandled scheme. Doing it here works in both, with no shell plugin.
+        Launching server-side rather than from the frontend, because the main
+        window runs on this server's origin: it has no Tauri IPC, and the webview
+        drops an unhandled scheme. This works in both browser and desktop shell,
+        with no shell plugin.
 
         Only a path is accepted, never a URL -- the scheme is constructed from a
         validated repo-relative path, so this cannot be used to launch arbitrary

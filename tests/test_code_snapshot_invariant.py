@@ -162,7 +162,7 @@ def run_validate(root: Path, *args: str) -> subprocess.CompletedProcess:
 
 def test_preregistration_is_checked_from_the_production_root(tmp_path: Path):
     """Asking the production repo about an ignored, symlinked notes/ returns no
-    history, which used to read as 'nothing to check' and pass vacuously."""
+    history, which must not be read as 'nothing to check'."""
     prod, experiments = split_layout(tmp_path)
     (experiments / "notes" / "2026-08-25" / "x.md").write_text(COMPLETE_NOTE)
     subprocess.run(["git", "add", "-A"], cwd=experiments, check=True)

@@ -106,8 +106,8 @@ def notes_git_root(root: Path) -> tuple[Path, str]:
     A production repository commonly keeps experiment history out of the
     published package by symlinking `notes/` at a separate repository and
     ignoring the name locally. Ordering and ownership must then be asked of that
-    repository: asking the production one returns nothing, which previously read
-    as "no history to check" and passed vacuously.
+    repository: asking the production one returns nothing, which is
+    indistinguishable from "no history to check" and would pass vacuously.
     """
     notes = root / "notes"
     if not notes.exists():

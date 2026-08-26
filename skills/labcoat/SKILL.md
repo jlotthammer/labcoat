@@ -194,9 +194,7 @@ repository. Commit the note there — `cd $(dirname $(readlink -f notes))` —
 under the same two-commit rule.
 
 The vendored scripts resolve the symlink and ask the notes repository about
-ordering and ownership, so run them from either root. Before 0.8.7 they asked
-the production repository, which reports no history for an ignored path: that
-read as "nothing to check" and passed every note vacuously.
+ordering and ownership, so run them from either root.
 
 ## Experiment boundary
 
