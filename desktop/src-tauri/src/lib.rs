@@ -216,7 +216,7 @@ async fn ensure_backend(app: &AppHandle, state: &DesktopState) -> Result<Backend
     if let Some(backend) = take_backend(state)? {
         return Ok(backend);
     }
-    start_backend(app, &reload_profile(app)).await
+    start_backend(app).await
 }
 
 #[tauri::command]
@@ -231,7 +231,7 @@ async fn prepare_backend(app: AppHandle, state: State<'_, DesktopState>) -> Resu
         return Ok(());
     }
 
-    match start_backend(&app, &reload_profile(&app)).await {
+    match start_backend(&app).await {
         Ok(backend) => {
             put_backend(&state, backend)?;
             set_last_error(&state, None);
@@ -260,7 +260,7 @@ async fn open_repository_impl(
         }
     };
 
-    let ready = match backend.open_repository(&repository).await {
+    let ready = match backend.open_repository(&repository, &reload_profile(app)).await {
         Ok(ready) => ready,
         Err(error) => {
             let message = error.message;

@@ -133,12 +133,19 @@ async def _serve_host(
 
                 if kind == "open":
                     repository = Path(str(command["repository"])).expanduser().resolve()
+                    # Reload policy belongs to each repository server, not to
+                    # this host: the host is started once and reused for the
+                    # app's whole lifetime, so a value fixed at spawn would
+                    # outlive every later change to the preference. The command
+                    # line supplies the default for a direct run.
+                    poll = float(command.get("poll_interval", poll_interval))
+                    debounce = float(command.get("reload_debounce", reload_debounce))
                     try:
                         replacement = await _start_repository_server(
                             repository,
                             host=host,
-                            poll_interval=poll_interval,
-                            reload_debounce=reload_debounce,
+                            poll_interval=poll,
+                            reload_debounce=debounce,
                         )
                     except (LabcoatValidationError, OSError, ValueError, RuntimeError) as exc:
                         _emit(

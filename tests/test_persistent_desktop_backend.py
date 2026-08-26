@@ -137,3 +137,24 @@ def test_invalid_switch_keeps_last_valid_repository(tmp_path: Path):
         assert after["repository_root"] == before["repository_root"]
     finally:
         _stop(proc)
+
+
+def test_open_may_carry_its_own_reload_policy(tmp_path: Path):
+    """The shell sends timings per repository, because the host outlives the
+    preference. A value it cannot read must be refused, not silently defaulted:
+    a silent default is how a chosen profile disappears."""
+    host = _start_host()
+    try:
+        _event(host, "host-ready")
+
+        _send(host, {"command": "open", "request_id": "1",
+                     "repository": str(SYNTHETIC),
+                     "poll_interval": 0.05, "reload_debounce": 0.01})
+        assert _event(host, "repository-ready")["request_id"] == "1"
+
+        _send(host, {"command": "open", "request_id": "2",
+                     "repository": str(SYNTHETIC),
+                     "poll_interval": "not a number"})
+        assert _event(host, "command-error")
+    finally:
+        _stop(host)
