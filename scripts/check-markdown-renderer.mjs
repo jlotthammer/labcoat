@@ -184,4 +184,36 @@ check('#### subheadings inside a block are not treated as separators', () => {
   assert.ok(rest.includes('tech'));
 });
 
+// --- pre-registration badge ---------------------------------------------------
+// `state` is passed in rather than read from module scope, which lets the real
+// function run against a stub.
+const badgeScope = new Function('state',
+  `${source.slice(start, end)}\nreturn { preregistrationBadge };`);
+
+function badgeFor(experimentClass, known) {
+  const { preregistrationBadge } = badgeScope({preregistration: {'x-1': known}});
+  return preregistrationBadge({id: 'x-1', class: experimentClass});
+}
+
+check('a pre-registered confirmatory note is marked as such', () => {
+  const html = badgeFor('CONFIRMATORY', true);
+  assert.ok(html.includes('>pre-registered<'), html);
+  assert.ok(html.includes('outcome-SUPPORTED'), html);
+});
+
+check('a confirmatory note that was not pre-registered is marked too', () => {
+  const html = badgeFor('CONFIRMATORY', false);
+  assert.ok(html.includes('>not pre-registered<'), html);
+  assert.ok(html.includes('outcome-REJECTED'), html);
+});
+
+check('an unknowable answer shows nothing rather than an accusation', () => {
+  assert.equal(badgeFor('CONFIRMATORY', null), '');
+  assert.equal(badgeFor('CONFIRMATORY', undefined), '');
+});
+
+check('exploratory work is not asked to have prespecified anything', () => {
+  assert.equal(badgeFor('EXPLORATORY', false), '');
+});
+
 console.log('\nall renderer checks passed');

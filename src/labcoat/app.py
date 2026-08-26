@@ -70,7 +70,7 @@ def create_app(
         finally:
             await live.stop()
 
-    app = FastAPI(title="Labcoat", version="0.8.8", lifespan=lifespan)
+    app = FastAPI(title="Labcoat", version="0.8.9", lifespan=lifespan)
     app.state.live = live
 
     def store():

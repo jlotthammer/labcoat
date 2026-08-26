@@ -65,3 +65,13 @@ def test_static_assets_contain_no_control_bytes():
     for asset in (APP_JS, STYLES):
         raw = asset.read_bytes()
         assert b"\x00" not in raw, f"{asset.name} contains a literal NUL; use an escape"
+
+
+def test_preregistration_is_loaded_on_both_entry_points():
+    """It shipped wired only into the live-reload path, so the badge appeared
+    only after a note changed on disk -- never on a freshly opened app."""
+    source = APP_JS.read_text()
+    for entry in ("async function init()", "async function refreshLabcoat()"):
+        start = source.index(entry)
+        body = source[start:source.index("\n}", start)]
+        assert "loadPreregistration()" in body, f"{entry} never loads it"

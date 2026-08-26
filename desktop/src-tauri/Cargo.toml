@@ -1,6 +1,6 @@
 [package]
 name = "labcoat-desktop"
-version = "0.8.8"
+version = "0.8.9"
 description = "Desktop shell for Labcoat"
 authors = ["Labcoat contributors"]
 edition = "2021"
