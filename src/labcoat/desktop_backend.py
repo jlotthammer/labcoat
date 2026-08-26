@@ -19,12 +19,14 @@ def _emit(event: dict[str, object]) -> None:
     print(json.dumps(event, separators=(",", ":")), flush=True)
 
 
-def _bind_loopback(host: str, port: int) -> socket.socket:
+def _bind_loopback(host: str) -> socket.socket:
+    """Bind an ephemeral loopback port. Each repository gets its own server, so
+    the port is never a caller's choice."""
     if host != "127.0.0.1":
         raise ValueError("desktop backend must bind to 127.0.0.1")
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    sock.bind((host, port))
+    sock.bind((host, 0))
     sock.listen(socket.SOMAXCONN)
     sock.setblocking(False)
     return sock
@@ -59,7 +61,6 @@ async def _start_repository_server(
     repository: Path,
     *,
     host: str,
-    port: int,
     poll_interval: float,
     reload_debounce: float,
 ) -> RunningRepositoryServer:
@@ -71,7 +72,7 @@ async def _start_repository_server(
         poll_interval=poll_interval,
         reload_debounce=reload_debounce,
     )
-    sock = _bind_loopback(host, port)
+    sock = _bind_loopback(host)
     actual_port = int(sock.getsockname()[1])
     config = uvicorn.Config(
         app,
@@ -99,43 +100,6 @@ async def _start_repository_server(
         url=f"http://{host}:{actual_port}",
         repository=repository.resolve(),
     )
-
-
-async def _serve_single(
-    repository: Path,
-    *,
-    host: str,
-    port: int,
-    poll_interval: float,
-    reload_debounce: float,
-) -> int:
-    try:
-        running = await _start_repository_server(
-            repository,
-            host=host,
-            port=port,
-            poll_interval=poll_interval,
-            reload_debounce=reload_debounce,
-        )
-    except (LabcoatValidationError, OSError, ValueError, RuntimeError) as exc:
-        _emit({"event": "error", "message": str(exc)})
-        return 2
-
-    _emit(
-        {
-            "event": "ready",
-            "url": running.url,
-            "repository": str(running.repository),
-        }
-    )
-    try:
-        await running.task
-        return 0
-    finally:
-        try:
-            running.sock.close()
-        except OSError:
-            pass
 
 
 def _parse_command(line: str) -> dict[str, Any]:
@@ -173,7 +137,6 @@ async def _serve_host(
                         replacement = await _start_repository_server(
                             repository,
                             host=host,
-                            port=0,
                             poll_interval=poll_interval,
                             reload_debounce=reload_debounce,
                         )
@@ -223,31 +186,9 @@ async def _serve_host(
     return 0
 
 
-def run_desktop_backend(
-    repository: Path | str,
-    *,
-    host: str = "127.0.0.1",
-    port: int = 0,
-    poll_interval: float = 0.35,
-    reload_debounce: float = 0.12,
-) -> int:
-    """Compatibility helper for directly serving one repository."""
-    return asyncio.run(
-        _serve_single(
-            Path(repository).expanduser().resolve(),
-            host=host,
-            port=port,
-            poll_interval=poll_interval,
-            reload_debounce=reload_debounce,
-        )
-    )
-
-
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="labcoat-backend")
-    parser.add_argument("repository", nargs="?")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--poll-interval", type=float, default=0.35)
     parser.add_argument("--reload-debounce", type=float, default=0.12)
     return parser
@@ -255,16 +196,6 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    if args.repository:
-        return run_desktop_backend(
-            args.repository,
-            host=args.host,
-            port=args.port,
-            poll_interval=args.poll_interval,
-            reload_debounce=args.reload_debounce,
-        )
-    if args.port not in {0, None}:
-        raise SystemExit("persistent desktop host chooses per-repository ephemeral ports; omit --port")
     return asyncio.run(
         _serve_host(
             host=args.host,

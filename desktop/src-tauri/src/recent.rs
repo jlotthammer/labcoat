@@ -33,7 +33,7 @@ pub fn normalize_recents(
     mut entries: Vec<RecentRepository>,
     capacity: usize,
 ) -> Vec<RecentRepository> {
-    entries.sort_by(|a, b| b.last_opened_unix_ms.cmp(&a.last_opened_unix_ms));
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.last_opened_unix_ms));
     let mut seen = HashSet::new();
     entries.retain(|entry| seen.insert(entry.path.clone()));
     entries.truncate(capacity);

@@ -110,3 +110,34 @@ def test_missing_file_warnings_are_lazy(monkeypatch):
     assert calls == 1
     _ = store.warnings
     assert calls == 1
+
+
+# --- the exit-code contract ---------------------------------------------------
+
+
+def test_invalid_notes_and_no_notes_are_different_failures(tmp_path: Path):
+    """`labcoat validate` answered 2 ("could not check") for notes it had read
+    and found wrong, while the vendored validate.py answered 1 for the same
+    note. A caller keying on the documented contract inverted the two.
+    """
+    from labcoat.cli import main
+    from labcoat.models import EXIT_INVALID, EXIT_UNAVAILABLE
+
+    notes = tmp_path / "notes" / "2026-08-26"
+    notes.mkdir(parents=True)
+    (notes / "bad.md").write_text(
+        "---\nschema_version: 1\nid: bad-1\ndate: '2026-08-26'\nstate: COMPLETE\n"
+        "class: CONFIRMATORY\ndomain: d\ndirection: d\nheadline: h\n"
+        "outcome: NOT_AN_OUTCOME\ndecision: KEEP\nrepository:\n  branch: main\n---\n\n"
+        "## Hypothesis\n\nh\n"
+    )
+    assert main(["validate", str(tmp_path)]) == EXIT_INVALID
+
+    assert main(["validate", str(tmp_path / "nowhere")]) == EXIT_UNAVAILABLE
+
+
+def test_valid_repository_validates(tmp_path: Path):
+    from labcoat.cli import main
+    from labcoat.models import EXIT_OK
+
+    assert main(["validate", str(FIXTURE_ROOT)]) == EXIT_OK

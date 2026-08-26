@@ -156,7 +156,7 @@ fn forget_recent(app: &AppHandle, path: &str) -> Result<(), String> {
 }
 
 fn load_recents(app: &AppHandle) -> Vec<RecentRepository> {
-    let Ok(store) = app.store("settings.json") else {
+    let Ok(store) = app.store(SETTINGS_STORE) else {
         return Vec::new();
     };
     store
@@ -177,7 +177,7 @@ fn record_recent(app: &AppHandle, path: &Path) -> Result<(), String> {
         last_opened_unix_ms: now_unix_ms(),
     });
     let entries = normalize_recents(entries, RECENTS_CAPACITY);
-    let store = app.store("settings.json").map_err(|error| error.to_string())?;
+    let store = app.store(SETTINGS_STORE).map_err(|error| error.to_string())?;
     store.set(
         RECENTS_KEY,
         serde_json::to_value(entries).map_err(|error| error.to_string())?,
@@ -208,11 +208,15 @@ fn put_backend(state: &DesktopState, backend: BackendProcess) -> Result<(), Stri
     Ok(())
 }
 
+fn reload_profile(app: &AppHandle) -> String {
+    setting(app, RELOAD_KEY, "balanced")
+}
+
 async fn ensure_backend(app: &AppHandle, state: &DesktopState) -> Result<BackendProcess, String> {
     if let Some(backend) = take_backend(state)? {
         return Ok(backend);
     }
-    start_backend(app).await
+    start_backend(app, &reload_profile(app)).await
 }
 
 #[tauri::command]
@@ -227,7 +231,7 @@ async fn prepare_backend(app: AppHandle, state: State<'_, DesktopState>) -> Resu
         return Ok(());
     }
 
-    match start_backend(&app).await {
+    match start_backend(&app, &reload_profile(&app)).await {
         Ok(backend) => {
             put_backend(&state, backend)?;
             set_last_error(&state, None);

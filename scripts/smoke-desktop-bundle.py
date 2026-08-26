@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     check_shell_starts(app)
 
     process = subprocess.Popen(
-        [str(backend), "--host", "127.0.0.1", "--port", "0"],
+        [str(backend), "--host", "127.0.0.1"],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

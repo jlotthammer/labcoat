@@ -64,6 +64,13 @@ def test_the_frontend_mirrors_preregistered_classes():
 def test_exit_code_contract_is_explicit():
     """Callers distinguish invalid from unrunnable by code alone, so pin the values."""
     assert (_notes.EXIT_OK, _notes.EXIT_INVALID, _notes.EXIT_UNAVAILABLE) == (0, 1, 2)
+    # And the application must answer on the same contract: it used to return
+    # EXIT_UNAVAILABLE for notes it had read and found invalid.
+    assert (models.EXIT_OK, models.EXIT_INVALID, models.EXIT_UNAVAILABLE) == (
+        _notes.EXIT_OK,
+        _notes.EXIT_INVALID,
+        _notes.EXIT_UNAVAILABLE,
+    )
 
 
 @pytest.mark.parametrize(

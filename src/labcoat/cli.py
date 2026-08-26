@@ -9,7 +9,8 @@ import uvicorn
 
 from . import annotations as annotations_module
 from .app import create_app
-from .store import LabcoatStore, LabcoatValidationError
+from .models import EXIT_INVALID, EXIT_OK, EXIT_UNAVAILABLE, PREREGISTERED_CLASSES
+from .store import LabcoatStore, LabcoatUnavailableError, LabcoatValidationError
 
 
 def _version() -> str:
@@ -76,11 +77,21 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "validate":
             store = LabcoatStore.load(args.repository)
-            print(f"Validated {len(store.experiments)} experiments")
-            if store.warnings:
-                for warning in store.warnings:
-                    print(f"warning: {warning}")
-            return 0
+            print(f"Validated {len(store.experiments)} note(s).")
+            # Reported here so that "validated" means the same thing from this
+            # command and from the vendored validate.py. Advisory in both: see
+            # preregistration.py for why it cannot be a failure.
+            for note in store.experiments:
+                if note.experiment_class not in PREREGISTERED_CLASSES:
+                    continue
+                if store.preregistration.get(note.id) is False:
+                    print(
+                        f"warning: {note.id}: pre-registration unproven; its hypothesis "
+                        "and its result are not separated in git history"
+                    )
+            for warning in store.warnings:
+                print(f"warning: {warning}")
+            return EXIT_OK
 
         if args.command == "export":
             store = LabcoatStore.load(args.repository)
@@ -90,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
                 + "\n"
             )
             print(output)
-            return 0
+            return EXIT_OK
 
         if args.command == "annotations":
             # Reads one directory only. Never loads the note store: this runs on
@@ -117,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
                 rendered = annotations_module.render_text(entries)
                 if rendered:
                     print(rendered)
-            return 1 if (args.open and blocking) else 0
+            return EXIT_INVALID if (args.open and blocking) else EXIT_OK
 
         if args.command == "serve":
             # There is no authentication, and the API reads any file under the
@@ -143,11 +154,17 @@ def main(argv: list[str] | None = None) -> int:
                 host=args.host,
                 port=args.port,
             )
-            return 0
+            return EXIT_OK
+    # Order matters: the unavailable case is a subclass. Reporting "could not
+    # check" for notes that were read and found wrong is the inversion this
+    # command used to ship -- the vendored validate.py always answered 1 here.
+    except LabcoatUnavailableError as exc:
+        print(f"error: {exc}")
+        return EXIT_UNAVAILABLE
     except LabcoatValidationError as exc:
         print(f"error: {exc}")
-        return 2
-    return 1
+        return EXIT_INVALID
+    return EXIT_UNAVAILABLE
 
 
 if __name__ == "__main__":
