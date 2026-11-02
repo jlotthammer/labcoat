@@ -30,3 +30,10 @@ def test_guidance_no_longer_mandates_labcoat_for_unrequested_work():
         text = (ROOT / path).read_text()
         assert 'opt-in' in text
         assert 'not an automatic rule' in text
+
+
+def test_bootstrap_checks_skill_scoped_hooks_not_global_plugin_hooks():
+    script = (ROOT / 'scripts/install.sh').read_text()
+    assert 'opt-in skill hooks declared' in script
+    assert 'hooks/labcoat-hooks.json' not in script
+    assert 'Invoke /labcoat in a session to activate its annotation hooks there.' in script

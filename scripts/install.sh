@@ -7,14 +7,13 @@
 #
 # What this installs, and what it deliberately does not:
 #
-#   * The Claude Code plugin. This carries the skill, the vendored find/validate
-#     scripts, AND the hooks that enforce them, so nothing needs adding to
-#     settings.json by hand.
+#   * The Claude Code plugin. It carries the skill and vendored scripts. Hooks
+#     are declared by the skill and activate only when the user invokes it.
 #   * uv, only if absent and only with your consent. Note validation reads YAML
 #     frontmatter, so it needs uv (which resolves that dependency per-script) or
 #     a system PyYAML. Annotations need neither.
 #   * Nothing else. The `labcoat` CLI is optional and only wanted for `labcoat
-#     serve` or `labcoat export`; the hooks do not use it.
+#     serve` or `labcoat export`; the skill scripts do not use it.
 set -euo pipefail
 
 MARKETPLACE="jlotthammer/skills"
@@ -131,19 +130,17 @@ for f in SKILL.md scripts/find.py scripts/validate.py scripts/labcoat-stop-hook.
 done
 ok "skill and vendored scripts present"
 
-[ -f "$root/hooks/labcoat-hooks.json" ] || die "hooks file missing — the enforcement would not be installed"
 python3 - "$root" <<'PY'
-import json, sys
-spec = json.load(open(f"{sys.argv[1]}/hooks/labcoat-hooks.json"))["hooks"]
-modes = {
-    event: hook["command"].rsplit("--mode ", 1)[1]
-    for event, entries in spec.items()
-    for entry in entries
-    for hook in entry["hooks"]
-}
-assert modes.get("Stop") == "gate", f"Stop must gate, got {modes.get('Stop')!r}"
-assert modes.get("UserPromptSubmit") == "inject", "mid-run guidance needs UserPromptSubmit"
-print("  \033[32m✔\033[0m hooks declared: " + ", ".join(f"{k}={v}" for k, v in sorted(modes.items())))
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1])
+skill = (root / "skills/labcoat/SKILL.md").read_text()
+frontmatter = skill.split("---", 2)[1]
+for required in ("disable-model-invocation: true", "UserPromptSubmit:", "Stop:",
+                 "labcoat-stop-hook.py", "inject", "gate"):
+    assert required in frontmatter, f"skill hook configuration is missing {required!r}"
+print("  \033[32m✔\033[0m opt-in skill hooks declared")
 PY
 
 # The hook must work with no labcoat CLI and no LABCOAT_BIN, which is exactly
@@ -213,7 +210,8 @@ fi
 
 say "Done"
 cat <<'EOF'
-  Restart Claude Code, or run /reload-plugins, to load the hooks.
+  Restart Claude Code, or run /reload-plugins, to load the skill.
+  Invoke /labcoat in a session to activate its annotation hooks there.
 
   Then, in a repository with a notes/ directory:
     uv run <plugin>/skills/labcoat/scripts/find.py --list-directions

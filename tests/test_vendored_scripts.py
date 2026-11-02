@@ -371,8 +371,8 @@ VERSION_SOURCES = {
 def test_every_version_string_agrees():
     """Versions are kept in lockstep on purpose: the desktop app bundles the
     Python package and the plugin ships the skill documenting both, so they share
-    code and release together. Lockstep was a habit maintained by hand across six
-    files; this makes it an invariant.
+    code and release together. Lockstep was a habit maintained by hand across eight
+    package and lock files; this makes it an invariant.
     """
     import re
 

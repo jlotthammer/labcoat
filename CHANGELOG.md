@@ -7,6 +7,15 @@ Versions are in lockstep across the plugin, the Python package and the desktop
 app, because they share code and release together. A version can therefore appear
 here with no change to one of the three.
 
+## 0.9.2 — 2026-11-02
+
+- Make Labcoat opt-in: its annotation hooks activate with the skill instead of
+  affecting unrelated sessions.
+- Shorten the core experiment protocol and note template while keeping the
+  required provenance, evidence and decision fields.
+- Add `note.py` for preregistration and completion, plus bounded brief, JSON,
+  code-reference and lineage searches.
+
 ## 0.9.1 — 2026-08-26
 
 - SKILL.md gains `Conflicting results are a finding`. It tells an agent to look
