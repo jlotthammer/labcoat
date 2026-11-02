@@ -19,3 +19,4 @@ desktop/src-tauri/icons/
 
 # Derived on demand; a committed export embeds an absolute path and rots.
 labcoat.json
+*.zip

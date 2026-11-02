@@ -1,0 +1,6 @@
+interface:
+  display_name: Labcoat
+  short_description: Explicitly requested experimental provenance and evidence tracking
+  default_prompt: Use Labcoat to record and validate this experiment.
+policy:
+  allow_implicit_invocation: false

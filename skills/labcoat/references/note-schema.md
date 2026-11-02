@@ -486,120 +486,33 @@ Do not force qualitative evidence into fake numbers.
 
 ## Required body
 
+The short note is the default. Keep the **existing frontmatter schema** and the headings below so Labcoat's overview, search, lineage, and evidence inspector retain their inputs. Additional sections are optional when the experiment actually needs them.
+
 ```markdown
-# Experiment NNN — Short title
+# Experiment — Short title
 
 ## Prior work considered
-
-The search queries run and the ids returned, or "none found". Kept as body prose
-rather than frontmatter deliberately: an agent that skipped the search can write
-a plausible field just as easily, so this buys diagnosis of honest misses, not
-enforcement.
+Search queries and the relevant IDs (or none).
 
 ## Hypothesis
-
-A falsifiable claim or explicit question.
-
-## Expected observation
-
-What would support the hypothesis?
-What would reject it?
+The question or prediction; the observation that would support or reject it.
 
 ## Experiment
-
-What was changed or compared.
-
-### Controls
-
-What was intentionally held fixed.
-
-### Decision rule
-
-How evidence maps to an outcome.
-
-### Repository state
-
-- pre-existing modifications
-- source/config changes made for this experiment
-- exact snapshot used for meaningful runs
-
-### Code references
-
-Explain why each `code_ref` matters when that is not obvious.
-
-### Configuration / environment
-
-Only details needed to interpret or replay the result.
-
-### Commands / replay
-
-Exact meaningful commands, in execution order.
-
-For multi-step workflows, give the minimum replay recipe from inputs to result.
-
-### Inputs
-
-The actual evaluated inputs: dataset/split, benchmark corpus, problem sizes,
-shapes, distributions, checkpoints, structures, seeds, manifests, or revisions.
+The intervention, comparator, controls, inputs, decision rule, and minimum replay command or evidence reference. For confirmation, commit this information while the note is ACTIVE, before running.
 
 ## Results
-
-Observed evidence.
-
-Decision-determining numbers belong in `summary_metrics`; everything else belongs
-in an artifact and is rendered from it. Do not transcribe machine-readable
-measurements into prose tables. For multiple runs/replicates, identify each run
-and its output/artifact location.
-
-### Artifacts
-
-Explain important artifacts and what evidence each contains.
+The decisive observation and reference to immutable raw evidence. Leave blank in the ACTIVE preregistration commit.
 
 ## Interpretation
-
 ### Plain-language summary
-
-Required. Three questions, answered for a competent colleague outside the subfield:
-
-- **What does this mean?** (Logic)
-- **How do you know?** (Evidence)
-- **Why does it matter?** (Utility)
-
-### Observation
-
-What the measurements directly establish.
-
-### Interpretation
-
-What explanation is consistent with those observations.
-
-### Limitations
-
-What prevents a stronger conclusion.
-
-## Outcome
-
-`SUPPORTED`, `REJECTED`, `INCONCLUSIVE`, or `BLOCKED`, with a short reason.
-
-## Repository decision
-
-`KEEP`, `REVERT`, `PARTIAL`, or `NONE`.
-
-State exactly which code/config changes survive. Use `NONE` when the
-experiment made no repository changes.
-
-## Next hypothesis
-
-The next discriminating question, if any.
+One short explanation: what the result means, how the evidence supports it, why the decision matters, and any material limitation.
 ```
 
-For `state: ABANDONED`, add:
+On completion, put `outcome` (`SUPPORTED`, `REJECTED`, `INCONCLUSIVE`, `BLOCKED`) and `decision` (`KEEP`, `REVERT`, `PARTIAL`, `NONE`) in frontmatter. Explain the disposition in the single interpretation paragraph; optional `## Outcome`, `## Repository decision`, and `## Next hypothesis` sections are allowed for complex cases but are not mandatory duplicate narration. The app obtains outcome and decision from frontmatter and uses `Interpretation` → `Plain-language summary` for its overview. Older notes and longer sections remain valid.
 
-```markdown
-## Abandonment reason
+Store per-run measurements, logs, hardware details, outputs, and commands in artifacts and reference them, instead of copying them into Markdown. Keep only a few decisive numbers in `summary_metrics`. A repeated seed, benchmark iteration, or parameter sweep is normally an artifact within one hypothesis, not a new note. Make a new note when the hypothesis, meaningful intervention, comparison protocol, or engineering question changes.
 
-Why the experiment stopped and what evidence, if any, remains useful.
-```
+For `ABANDONED` notes, explain why execution stopped and preserve useful partial evidence. For unresolved conflicting results, describe the uncertainty and link the relevant prior note; do not fabricate a resolution. Do not enforce arbitrary word limits: complex experiments may require longer explanations.
 
 ## Domain-specific provenance
 

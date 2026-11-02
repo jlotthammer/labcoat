@@ -264,16 +264,22 @@ def test_validate_does_not_warn_on_a_genuinely_new_direction(tmp_path: Path):
 # --- plugin-bundled hooks -----------------------------------------------------
 
 
-def test_plugin_declares_its_hooks():
-    """Installing the plugin must bring the enforcement, not just the scripts.
-
-    Without this, every user has to hand-edit settings.json, which reintroduces
-    the exact gap the vendored validator exists to close.
-    """
+def test_labcoat_hooks_are_opt_in():
+    """The installed plugin must not inject or gate unrelated agent sessions."""
     import json
+    import yaml
 
-    manifest = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
-    assert manifest.get("hooks") == "./hooks/labcoat-hooks.json"
+    for path in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json"):
+        manifest = json.loads((ROOT / path).read_text())
+        assert "hooks" not in manifest
+    skill = (ROOT / "skills/labcoat/SKILL.md").read_text()
+    frontmatter = yaml.safe_load(skill.split("---", 2)[1])
+    assert frontmatter["disable-model-invocation"] is True
+    codex = yaml.safe_load((ROOT / "skills/labcoat/agents/openai.yaml").read_text())
+    assert codex["policy"]["allow_implicit_invocation"] is False
+    hooks = frontmatter["hooks"]
+    assert set(hooks) == {"UserPromptSubmit", "Stop"}
+    assert hooks["Stop"][0]["hooks"][0]["args"][-1] == "gate"
 
 
 def test_bundled_hook_commands_point_at_files_that_exist():

@@ -26,8 +26,11 @@ curl -fsSL https://raw.githubusercontent.com/jlotthammer/labcoat/main/scripts/in
 ```
 
 Adds the marketplace, installs the plugin at its pinned tag, and verifies the
-result by running it. The plugin carries the skill, the vendored scripts, and the
-hooks that enforce them, so nothing needs adding to `settings.json`.
+result by running it. The plugin carries the skill and vendored scripts. Labcoat is **opt-in**:
+installing the plugin does not register global annotation hooks. Explicitly
+invoking `/labcoat` registers skill-scoped validation and annotation hooks for
+the rest of that Claude Code session. No manual `settings.json` edit is needed
+for the plugin installation.
 
 Note validation reads YAML frontmatter, so it needs `uv` or a system PyYAML; the
 script offers to install `uv` rather than doing it silently, and annotations need
@@ -70,7 +73,7 @@ mkdir -p ~/.claude/skills
 cp -R skills/labcoat ~/.claude/skills/labcoat
 ```
 
-The snippets under `skills/labcoat/integrations/` can be copied into a repository's `AGENTS.md` or `CLAUDE.md` when that project should explicitly require Labcoat for empirical work.
+The snippets under `skills/labcoat/integrations/` can be copied into a repository's `AGENTS.md` or `CLAUDE.md` to document the optional Labcoat workflow, without enabling it for every empirical task.
 
 ## Desktop app
 
@@ -202,26 +205,26 @@ labcoat annotations . --open          # exit 1 when anything is unanswered
 
 ### Agent hooks
 
-Delivery has to be enforced by the harness rather than left to the agent's
-judgement, otherwise guidance that arrives mid-run is simply missed.
+When opted in via `/labcoat`, skill-scoped hooks deliver guidance at subsequent prompt and stop events. Standalone skill copies and other runtimes must run equivalent checks explicitly.
 
-**Installing the plugin is enough** — it declares these hooks itself, so they
-arrive with the install and resolve through `${CLAUDE_PLUGIN_ROOT}`:
+Labcoat hooks are **not globally registered**. Invoke `/labcoat` to enable them
+for that Claude Code session. A parent skill such as `/prof-tools` can explicitly
+use the Labcoat protocol without a second user request, but if it only reads
+Labcoat instructions and does not invoke `/labcoat`, it must run annotation and
+validation checks itself. Skill-scoped hooks last for the rest of the session
+after invocation (they do not end automatically when the experiment finishes).
 
 | Event | Mode | Why |
 | --- | --- | --- |
-| `SessionStart` | `inject` | guidance left since the last session |
 | `UserPromptSubmit` | `inject` | catches an annotation written mid-run |
 | `Stop` | `gate` | blocks completion while anything is unanswered |
 
 Configure it by hand only when running from a checkout rather than an install —
 for developing the hook itself, where you want your working tree instead of the
-published copy. In that case add the following and note that it will run
-*alongside* the plugin's hooks unless the plugin is disabled:
+published copy. In that case add the following and note that it will run in addition to any skill-scoped hooks already active in the session:
 
 | Event | Mode | Why |
 | --- | --- | --- |
-| `SessionStart` | `inject` | guidance left since the last session |
 | `UserPromptSubmit` | `inject` | catches an annotation written mid-run |
 | `Stop` | `gate` | blocks completion while anything is unanswered |
 
